@@ -1,0 +1,3080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roasted. — Cashier Order Terminal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    // Configure Roasted. dark espresso (#140f0c), warm cream (#f5ebd9), and antique gold (#c89b54) palette
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            espresso: {
+              void: "#140f0c",
+              surface: "#1f1712",
+              elevated: "#261b15"
+            },
+            cream: {
+              DEFAULT: "#f5ebd9",
+              muted: "#d8c7ad"
+            },
+            gold: {
+              DEFAULT: "#c89b54",
+              hover: "#d8ad66"
+            }
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', '"Cinzel"', '"Cormorant Garamond"', "Georgia", "serif"],
+            sans: ['"Plus Jakarta Sans"', '"Inter"', "system-ui", "sans-serif"],
+            mono: ['"JetBrains Mono"', '"Courier Prime"', "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html {
+      scroll-behavior: smooth;
+      background-color: #140f0c;
+      color: #f5ebd9;
+    }
+
+    body {
+      background-color: #140f0c;
+      background-image:
+        radial-gradient(circle at 90% 0%, rgba(200, 155, 84, 0.08), transparent 42%),
+        radial-gradient(circle at 10% 100%, rgba(200, 155, 84, 0.05), transparent 48%);
+    }
+
+    /* Warm paper receipt ticket with jagged zig-zag ripped top and bottom edges */
+    .order-receipt-shell {
+      position: relative;
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.48));
+    }
+
+    .order-receipt-paper {
+      position: relative;
+      background-color: #fbf4e4;
+      background-image:
+        radial-gradient(rgba(28, 19, 13, 0.04) 0.65px, transparent 0.65px),
+        repeating-linear-gradient(
+          to bottom,
+          rgba(28, 19, 13, 0.018) 0px,
+          rgba(28, 19, 13, 0.018) 1px,
+          transparent 1px,
+          transparent 20px
+        );
+      background-size: 9px 9px, 100% 20px;
+      color: #1c130d;
+      padding: 23px 15px 25px;
+      font-family: "JetBrains Mono", "Courier Prime", monospace;
+      font-variant-numeric: tabular-nums;
+      border-left: 1px solid rgba(28, 19, 13, 0.08);
+      border-right: 1px solid rgba(28, 19, 13, 0.08);
+    }
+
+    /* Top zig-zag ripped edge */
+    .order-receipt-paper::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 10px;
+      background:
+        linear-gradient(-45deg, #fbf4e4 5.5px, transparent 0) 0 5px,
+        linear-gradient(45deg, #fbf4e4 5.5px, transparent 0) 0 5px;
+      background-color: #140f0c;
+      background-repeat: repeat-x;
+      background-size: 11px 11px;
+      pointer-events: none;
+    }
+
+    /* Bottom zig-zag ripped edge */
+    .order-receipt-paper::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 10px;
+      background:
+        linear-gradient(-135deg, #fbf4e4 5.5px, transparent 0) 0 5px,
+        linear-gradient(135deg, #fbf4e4 5.5px, transparent 0) 0 5px;
+      background-color: #140f0c;
+      background-repeat: repeat-x;
+      background-size: 11px 11px;
+      pointer-events: none;
+    }
+
+    .receipt-dashed-divider {
+      border-top: 1.5px dashed rgba(28, 19, 13, 0.28);
+    }
+
+    .receipt-double-divider {
+      border-top: 3px double rgba(28, 19, 13, 0.38);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans text-cream antialiased selection:bg-gold selection:text-espresso-void">
+
+  <!-- Organized Top Header Bar -->
+  <header class="sticky top-0 z-40 bg-espresso-void/95 backdrop-blur-md border-b border-gold/45">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand & Live Sync Indicator -->
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-gold text-espresso-void font-serif text-2xl font-bold flex items-center justify-center border border-cream-muted/40 shadow-sm shrink-0">
+            R
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="font-serif text-2xl font-bold text-cream leading-none tracking-wide">
+                ROASTED.
+              </h1>
+              <span class="font-mono text-xs uppercase tracking-wider text-gold font-semibold">
+                Cashier Terminal
+              </span>
+              <span id="live-sync-badge" class="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-400/40">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Live Sync
+              </span>
+            </div>
+            <p class="font-mono text-[11px] text-cream-muted mt-1">
+              Cashier Operations • All Prices in EGP • Zero Tax
+            </p>
+          </div>
+        </div>
+
+        <!-- Summary Metrics (EGP, Zero Tax) -->
+        <div class="grid grid-cols-3 gap-2 sm:gap-2.5" aria-label="Cashier Summary Metrics">
+          <div class="rounded-xl bg-espresso-surface border border-cream-muted/20 px-3 py-1.5">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-cream-muted">Catalog</div>
+            <div id="metric-catalog-count" class="font-mono text-xs sm:text-sm font-bold text-gold">109</div>
+          </div>
+          <div class="rounded-xl bg-espresso-surface border border-cream-muted/20 px-3 py-1.5">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-cream-muted">Active</div>
+            <div id="metric-active-count" class="font-mono text-xs sm:text-sm font-bold text-gold">0</div>
+          </div>
+          <div class="rounded-xl bg-espresso-surface border border-cream-muted/20 px-3 py-1.5">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-cream-muted">Revenue</div>
+            <div id="metric-revenue-egp" class="font-mono text-xs sm:text-sm font-bold text-gold whitespace-nowrap">0.00 EGP</div>
+          </div>
+        </div>
+
+        <!-- Action Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="save-status-badge" class="font-mono text-[11px] text-cream-muted bg-espresso-surface border border-cream-muted/20 px-2.5 py-1.5 rounded-lg whitespace-nowrap">
+            Ready
+          </span>
+          <button
+            type="button"
+            onclick="saveCatalogAndSync()"
+            class="px-3 py-2 rounded-xl bg-espresso-surface hover:bg-espresso-elevated border border-gold/50 text-xs font-semibold text-gold transition cursor-pointer"
+          >
+            Save Menu
+          </button>
+          <button
+            type="button"
+            onclick="resetDefaultCatalog()"
+            class="px-3 py-2 rounded-xl bg-espresso-surface hover:bg-espresso-elevated border border-cream-muted/20 hover:border-gold text-xs font-semibold text-cream transition cursor-pointer"
+          >
+            Reset to Default Menu
+          </button>
+          <button
+            type="button"
+            id="chime-toggle-btn"
+            onclick="toggleChimeAlert()"
+            class="px-3 py-2 rounded-xl bg-espresso-surface hover:bg-espresso-elevated border border-gold/50 text-xs font-semibold text-gold transition cursor-pointer"
+          >
+            Chime: On
+          </button>
+          <button
+            type="button"
+            id="walkin-toggle-btn"
+            aria-expanded="true"
+            onclick="toggleWalkInPanel()"
+            class="px-3 py-2 rounded-xl bg-espresso-surface hover:bg-espresso-elevated border border-cream-muted/25 hover:border-gold text-xs font-semibold text-cream transition cursor-pointer"
+          >
+            Walk-In Order
+          </button>
+          <button
+            type="button"
+            onclick="openItemEditor(null)"
+            class="px-3 py-2 rounded-xl bg-espresso-surface hover:bg-espresso-elevated border border-gold/50 text-xs font-semibold text-gold transition cursor-pointer"
+          >
+            + Add Item
+          </button>
+          <button
+            type="button"
+            onclick="openDiscountsModal()"
+            class="px-3 py-2 rounded-xl bg-espresso-surface hover:bg-espresso-elevated border border-cream-muted/20 hover:border-gold text-xs font-semibold text-cream transition cursor-pointer"
+          >
+            Discounts
+          </button>
+          <button
+            type="button"
+            onclick="openDealsModal()"
+            class="px-3.5 py-2 rounded-xl bg-gold hover:bg-gold-hover text-espresso-void text-xs font-bold transition shadow-xs cursor-pointer"
+          >
+            Make Deals
+          </button>
+          <button
+            type="button"
+            id="browse-categories-btn"
+            aria-expanded="false"
+            onclick="toggleBrowseCategories()"
+            class="px-3.5 py-2 rounded-xl bg-gold hover:bg-gold-hover text-espresso-void text-xs font-bold transition shadow-xs cursor-pointer"
+          >
+            Browse Categories
+          </button>
+        </div>
+      </div>
+
+      <!-- Storage Keys & Sync Bar -->
+      <div class="pt-2 border-t border-cream-muted/15 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-cream-muted">
+        <div>
+          Storage Keys:
+          <span class="text-gold font-semibold">roasted_menu_v1</span>,
+          <span class="text-gold font-semibold">roasted_order_v1</span>,
+          <span class="text-gold font-semibold">roasted_deals_v1</span>,
+          <span class="text-gold font-semibold">roasted_discounts_v1</span>
+        </div>
+        <div>
+          Fallbacks: <span class="text-gold">nile_roast_*</span> • Sync Channel: <span class="text-gold">roasted_sync</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notification Banner -->
+  <div id="toast-wrap" class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 hidden">
+    <div id="toast-box" class="rounded-xl bg-espresso-elevated border border-gold/55 px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-cream shadow-md">
+      <span id="toast-message"></span>
+      <button type="button" onclick="hideToast()" class="px-2.5 py-1 rounded-lg bg-espresso-surface border border-cream-muted/20 text-xs font-medium text-cream-muted hover:text-cream cursor-pointer">
+        Dismiss
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Cashier Terminal Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex flex-col gap-6">
+
+    <!-- Collapsible Catalog Browser (Collapsed by Default) + Inline Add / Edit Item Panel -->
+    <section id="catalog-browser-section" class="rounded-2xl bg-espresso-surface border border-cream-muted/20 p-4 sm:p-5 flex flex-col gap-4 hidden" aria-label="Menu Catalog Browser">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-serif text-xl sm:text-2xl font-bold text-cream">Catalog Browser</h2>
+          <p class="text-xs text-cream-muted mt-0.5">
+            Select a category or Show All Items, then click any item chip to inspect sizes/scoops, add to walk-in order, edit, or delete.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span id="catalog-count-pill" class="font-mono text-xs font-bold px-3 py-1 rounded-full bg-espresso-void border border-gold/45 text-gold">
+            109 Items
+          </span>
+          <button
+            type="button"
+            onclick="toggleBrowseCategories()"
+            class="px-3.5 py-1.5 rounded-xl bg-espresso-void hover:bg-espresso-elevated border border-cream-muted/25 hover:border-gold text-xs font-semibold text-cream transition cursor-pointer"
+          >
+            Hide Categories
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Add / Edit Item Panel -->
+      <div id="inline-item-editor" class="rounded-xl bg-espresso-void border border-gold/55 p-4 sm:p-5 flex flex-col gap-4 hidden">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-cream-muted/15">
+          <h3 id="inline-editor-heading" class="font-serif text-lg font-bold text-gold">+ Add Item</h3>
+          <button type="button" onclick="closeItemEditor()" class="px-3 py-1 rounded-lg bg-espresso-surface border border-cream-muted/20 hover:border-gold text-xs font-semibold text-cream cursor-pointer">
+            Close
+          </button>
+        </div>
+
+        <form id="inline-item-form" onsubmit="handleSaveCatalogItem(event)" class="flex flex-col gap-3.5">
+          <input type="hidden" id="editor-item-id" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="flex flex-col gap-1">
+              <label for="editor-item-category" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Category</label>
+              <select
+                id="editor-item-category"
+                onchange="syncEditorPricingMode()"
+                class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-sm text-cream outline-none"
+              >
+                <option value="Hot Drinks">Hot Drinks</option>
+                <option value="Cold Drinks">Cold Drinks</option>
+                <option value="Frappes">Frappes</option>
+                <option value="Ice Cream">Ice Cream</option>
+                <option value="Smoothies">Smoothies</option>
+                <option value="Milkshake">Milkshake</option>
+                <option value="Desserts">Desserts</option>
+                <option value="Additions">Additions</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="editor-item-number" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Item Number</label>
+              <input
+                type="number"
+                id="editor-item-number"
+                min="1"
+                step="1"
+                required
+                class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-sm text-cream outline-none"
+              />
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="editor-item-name" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Item Name</label>
+              <input
+                type="text"
+                id="editor-item-name"
+                required
+                placeholder="e.g. Spanish Latte"
+                class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-sm text-cream outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Size Prices (Small / Medium / Large — leave blank if size not offered) -->
+          <div id="editor-sizes-section" class="flex flex-col gap-1.5">
+            <span class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">
+              Size Prices in EGP (Leave blank if size is not offered)
+            </span>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="flex flex-col gap-1">
+                <label for="editor-size-small" class="font-mono text-[11px] text-cream-muted">Small</label>
+                <input
+                  type="number"
+                  id="editor-size-small"
+                  min="0"
+                  step="0.5"
+                  placeholder="—"
+                  class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-sm text-cream outline-none"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="editor-size-medium" class="font-mono text-[11px] text-cream-muted">Medium</label>
+                <input
+                  type="number"
+                  id="editor-size-medium"
+                  min="0"
+                  step="0.5"
+                  placeholder="—"
+                  class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-sm text-cream outline-none"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="editor-size-large" class="font-mono text-[11px] text-cream-muted">Large</label>
+                <input
+                  type="number"
+                  id="editor-size-large"
+                  min="0"
+                  step="0.5"
+                  placeholder="—"
+                  class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-sm text-cream outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Ice Cream Scoop Prices (1 Scoop / 2 Scoops / 3 Scoops) -->
+          <div id="editor-scoops-section" class="flex flex-col gap-1.5 hidden">
+            <span class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">
+              Ice Cream Scoop Prices in EGP
+            </span>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="flex flex-col gap-1">
+                <label for="editor-scoop-1" class="font-mono text-[11px] text-cream-muted">1 Scoop</label>
+                <input
+                  type="number"
+                  id="editor-scoop-1"
+                  min="0"
+                  step="0.5"
+                  placeholder="25"
+                  class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-sm text-cream outline-none"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="editor-scoop-2" class="font-mono text-[11px] text-cream-muted">2 Scoops</label>
+                <input
+                  type="number"
+                  id="editor-scoop-2"
+                  min="0"
+                  step="0.5"
+                  placeholder="30"
+                  class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-sm text-cream outline-none"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="editor-scoop-3" class="font-mono text-[11px] text-cream-muted">3 Scoops</label>
+                <input
+                  type="number"
+                  id="editor-scoop-3"
+                  min="0"
+                  step="0.5"
+                  placeholder="45"
+                  class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-sm text-cream outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Fixed Price (Additions or single-price custom items) -->
+          <div id="editor-fixed-section" class="flex flex-col gap-1 hidden">
+            <label for="editor-fixed-price" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Fixed Price (EGP)</label>
+            <input
+              type="number"
+              id="editor-fixed-price"
+              min="0"
+              step="0.5"
+              placeholder="20"
+              class="w-full max-w-xs px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-sm text-cream outline-none"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="editor-item-description" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Description</label>
+            <textarea
+              id="editor-item-description"
+              rows="2"
+              placeholder="Tasting notes or preparation summary..."
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-sm text-cream outline-none"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="closeItemEditor()" class="px-3.5 py-2 rounded-xl bg-espresso-surface border border-cream-muted/20 text-xs font-semibold text-cream-muted hover:text-cream cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-hover text-espresso-void text-xs font-bold transition cursor-pointer">
+              Save Item
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Category Buttons & Compact Item Chips -->
+      <div class="flex flex-col gap-4">
+        <div id="browser-category-buttons" class="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Categories"></div>
+
+        <div id="browser-chips-container" class="rounded-xl bg-espresso-void border border-gold/45 p-3.5 sm:p-4 flex flex-col gap-3 hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-cream-muted/15">
+            <h3 id="browser-active-title" class="font-serif text-lg font-bold text-cream">Category</h3>
+            <span id="browser-active-count" class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-espresso-surface border border-gold/40 text-gold">
+              0 Items
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input
+              type="search"
+              id="browser-search-input"
+              placeholder="Quick search by item name, #number, or description..."
+              oninput="renderBrowserChips()"
+              class="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs sm:text-sm text-cream placeholder:text-cream-muted/65 outline-none"
+            />
+            <button
+              type="button"
+              onclick="clearBrowserSearch()"
+              class="px-3 py-2 rounded-xl bg-espresso-surface border border-cream-muted/20 hover:border-gold text-xs font-semibold text-cream-muted hover:text-cream cursor-pointer shrink-0"
+            >
+              Clear
+            </button>
+          </div>
+
+          <div id="browser-chips-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Walk-In Order Builder Panel -->
+    <section id="walkin-builder-section" class="rounded-2xl bg-espresso-surface border border-cream-muted/20 p-4 sm:p-5 flex flex-col gap-4" aria-label="Walk-In Order Builder">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-cream-muted/15">
+        <div>
+          <h2 class="font-serif text-xl sm:text-2xl font-bold text-cream">Walk-In Order Builder</h2>
+          <p class="text-xs text-cream-muted mt-0.5">
+            Build walk-in tickets with customer/table label, item/size/scoop picker, active deals or discount codes, and zero-tax EGP totals.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="clearWalkInTicket()"
+            class="px-3 py-1.5 rounded-xl bg-espresso-void hover:bg-espresso-elevated border border-cream-muted/20 text-xs font-semibold text-cream-muted hover:text-cream transition cursor-pointer"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            onclick="submitWalkInOrder()"
+            class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-hover text-espresso-void text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer"
+          >
+            Submit to Queue
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-7 flex flex-col gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1">
+              <label for="walkin-customer-input" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">
+                Customer / Table Label
+              </label>
+              <input
+                type="text"
+                id="walkin-customer-input"
+                placeholder="e.g. Table 4 — Layla, Less ice"
+                class="w-full px-3 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold text-xs sm:text-sm text-cream outline-none"
+              />
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="walkin-service-type" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">
+                Service Type
+              </label>
+              <select
+                id="walkin-service-type"
+                class="w-full px-3 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold text-xs sm:text-sm text-cream outline-none"
+              >
+                <option value="dine-in">Dine-In</option>
+                <option value="takeaway">Takeaway</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div class="sm:col-span-6 flex flex-col gap-1">
+              <label for="walkin-item-picker" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Menu Item</label>
+              <select
+                id="walkin-item-picker"
+                onchange="syncWalkInOptionDropdown()"
+                class="w-full px-3 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold text-xs sm:text-sm text-cream outline-none"
+              ></select>
+            </div>
+
+            <div class="sm:col-span-4 flex flex-col gap-1">
+              <label for="walkin-option-picker" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Size / Scoop / Option</label>
+              <select
+                id="walkin-option-picker"
+                class="w-full px-3 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold font-mono text-xs text-cream outline-none"
+              ></select>
+            </div>
+
+            <div class="sm:col-span-2">
+              <button
+                type="button"
+                onclick="addWalkInItemFromPicker()"
+                class="w-full px-3 py-2 rounded-xl bg-espresso-void hover:bg-espresso-elevated border border-gold/55 text-xs font-bold text-gold transition cursor-pointer"
+              >
+                + Add
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="flex flex-col gap-1">
+              <label for="walkin-deal-picker" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Apply Deal</label>
+              <div class="flex gap-1.5">
+                <select
+                  id="walkin-deal-picker"
+                  class="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold text-xs text-cream outline-none"
+                ></select>
+                <button
+                  type="button"
+                  onclick="applyDealToWalkInTicket()"
+                  class="px-3 py-2 rounded-lg bg-espresso-void border border-gold/50 hover:bg-gold hover:text-espresso-void text-xs font-semibold text-gold transition cursor-pointer shrink-0"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="walkin-discount-input" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Discount Code</label>
+              <div class="flex gap-1.5">
+                <input
+                  type="text"
+                  id="walkin-discount-input"
+                  placeholder="ENTER CODE"
+                  class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold font-mono text-xs sm:text-sm uppercase text-cream outline-none"
+                />
+                <button
+                  type="button"
+                  onclick="applyDiscountToWalkInTicket()"
+                  class="px-3 py-2 rounded-lg bg-espresso-void border border-gold/50 hover:bg-gold hover:text-espresso-void text-xs font-semibold text-gold transition cursor-pointer shrink-0"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+          </div>
+          <p id="walkin-discount-feedback" class="font-mono text-xs text-gold hidden"></p>
+        </div>
+
+        <!-- Walk-In Ticket Preview -->
+        <div class="lg:col-span-5 rounded-xl bg-espresso-void border border-cream-muted/20 p-3.5 flex flex-col justify-between gap-3">
+          <div id="walkin-lines-container" class="flex flex-col gap-2 max-h-48 overflow-y-auto"></div>
+
+          <div class="pt-2.5 border-t border-cream-muted/15 flex flex-col gap-1 font-mono text-xs">
+            <div class="flex items-center justify-between text-cream-muted">
+              <span>Subtotal</span>
+              <span id="walkin-subtotal-egp">0.00 EGP</span>
+            </div>
+            <div id="walkin-discount-summary-row" class="flex items-center justify-between text-emerald-300 hidden">
+              <span id="walkin-discount-summary-label">Discount</span>
+              <span id="walkin-discount-summary-val">-0.00 EGP</span>
+            </div>
+            <div class="flex items-center justify-between text-sm font-bold text-gold pt-1 border-t border-cream-muted/15">
+              <span>Total (No Tax)</span>
+              <span id="walkin-total-egp">0.00 EGP</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Three-Column Order Queue (New, Preparing, Ready) with Ripped Paper Receipt Cards -->
+    <section class="rounded-2xl bg-espresso-surface border border-cream-muted/20 p-4 sm:p-5 flex flex-col gap-4" aria-label="Order Queue">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-serif text-xl sm:text-2xl font-bold text-cream">Order Queue</h2>
+          <p class="text-xs text-cream-muted mt-0.5">
+            Incoming and walk-in tickets styled as warm paper receipts with zig-zag ripped top and bottom edges.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onclick="clearReadyOrders()"
+          class="px-3.5 py-2 rounded-xl bg-espresso-void hover:bg-espresso-elevated border border-cream-muted/20 hover:border-gold text-xs font-semibold text-cream transition cursor-pointer"
+        >
+          Clear Ready
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- New Column -->
+        <div class="rounded-xl bg-espresso-void/90 border border-cream-muted/20 p-3.5 flex flex-col gap-3.5 min-h-[300px]">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-cream-muted/15">
+            <h3 class="font-serif text-lg font-bold text-cream">New</h3>
+            <span id="queue-count-new" class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-espresso-elevated border border-gold/45 text-gold">0</span>
+          </div>
+          <div id="queue-list-new" class="flex flex-col gap-4"></div>
+        </div>
+
+        <!-- Preparing Column -->
+        <div class="rounded-xl bg-espresso-void/90 border border-cream-muted/20 p-3.5 flex flex-col gap-3.5 min-h-[300px]">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-cream-muted/15">
+            <h3 class="font-serif text-lg font-bold text-cream">Preparing</h3>
+            <span id="queue-count-preparing" class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-espresso-elevated border border-gold/45 text-gold">0</span>
+          </div>
+          <div id="queue-list-preparing" class="flex flex-col gap-4"></div>
+        </div>
+
+        <!-- Ready Column -->
+        <div class="rounded-xl bg-espresso-void/90 border border-cream-muted/20 p-3.5 flex flex-col gap-3.5 min-h-[300px]">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-cream-muted/15">
+            <h3 class="font-serif text-lg font-bold text-cream">Ready</h3>
+            <span id="queue-count-ready" class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-espresso-elevated border border-gold/45 text-gold">0</span>
+          </div>
+          <div id="queue-list-ready" class="flex flex-col gap-4"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-cream-muted/15 bg-espresso-void py-4 px-4 text-center font-mono text-xs text-cream-muted">
+    Roasted. Cashier Order Terminal • All Prices in EGP • Zero Tax
+  </footer>
+
+  <!-- Item Detail Modal -->
+  <div id="item-detail-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="w-full max-w-lg rounded-2xl bg-espresso-elevated border border-gold/55 p-5 sm:p-6 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-cream-muted/20">
+        <h3 id="detail-title" class="font-serif text-xl font-bold text-cream">Item Details</h3>
+        <button type="button" onclick="closeItemDetailModal()" class="px-3 py-1 rounded-lg bg-espresso-surface border border-cream-muted/20 hover:border-gold text-xs font-semibold text-cream cursor-pointer">
+          Close
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="detail-item-number" class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-espresso-void text-gold border border-gold/40">#1</span>
+        <span id="detail-item-category" class="font-mono text-xs text-cream-muted">Hot Drinks</span>
+      </div>
+
+      <h4 id="detail-item-name" class="font-serif text-2xl font-bold text-cream leading-snug">Item Name</h4>
+      <p id="detail-item-desc" class="text-xs sm:text-sm text-cream-muted bg-espresso-void border border-cream-muted/15 rounded-xl p-3.5 leading-relaxed"></p>
+
+      <div id="detail-option-selector" class="flex flex-col gap-2"></div>
+
+      <div class="flex flex-col gap-1">
+        <label for="detail-custom-note" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">
+          Custom Note (Optional)
+        </label>
+        <input
+          type="text"
+          id="detail-custom-note"
+          placeholder="e.g. Extra hot, no sugar, light ice"
+          class="w-full px-3 py-2 rounded-xl bg-espresso-void border border-cream-muted/20 focus:border-gold text-xs sm:text-sm text-cream outline-none"
+        />
+      </div>
+
+      <div class="rounded-xl bg-espresso-void border border-cream-muted/15 p-3.5 flex items-center justify-between font-mono text-sm">
+        <span class="text-cream-muted">Selected Price (Zero Tax)</span>
+        <span id="detail-selected-price" class="text-base font-bold text-gold">0.00 EGP</span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-cream-muted/20">
+        <button type="button" id="detail-delete-btn" class="px-3.5 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-400/50 text-xs font-semibold text-cream cursor-pointer">
+          Delete Item
+        </button>
+        <button type="button" id="detail-edit-btn" class="px-3.5 py-2 rounded-xl bg-espresso-surface hover:bg-espresso-void border border-cream-muted/25 hover:border-gold text-xs font-semibold text-cream cursor-pointer">
+          Edit Item
+        </button>
+        <button type="button" id="detail-walkin-btn" class="px-4 py-2 rounded-xl bg-gold hover:bg-gold-hover text-espresso-void text-xs font-bold transition cursor-pointer">
+          Add to Walk-In Order
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Discounts Modal -->
+  <div id="discounts-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="discounts-title">
+    <div class="w-full max-w-lg rounded-2xl bg-espresso-elevated border border-gold/55 p-5 sm:p-6 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-cream-muted/20">
+        <h3 id="discounts-title" class="font-serif text-xl font-bold text-cream">Discount Codes</h3>
+        <button type="button" onclick="closeDiscountsModal()" class="px-3 py-1 rounded-lg bg-espresso-surface border border-cream-muted/20 hover:border-gold text-xs font-semibold text-cream cursor-pointer">
+          Close
+        </button>
+      </div>
+
+      <form onsubmit="handleSaveDiscountCode(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="flex flex-col gap-1">
+          <label for="discount-code-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Code</label>
+          <input
+            type="text"
+            id="discount-code-field"
+            required
+            placeholder="ROAST15"
+            class="w-full px-3 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold font-mono text-xs sm:text-sm uppercase text-cream outline-none"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="discount-type-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Type</label>
+          <select
+            id="discount-type-field"
+            class="w-full px-3 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold text-xs sm:text-sm text-cream outline-none"
+          >
+            <option value="percent">Percent (%)</option>
+            <option value="fixed">Fixed (EGP)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="discount-value-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Value</label>
+          <input
+            type="number"
+            id="discount-value-field"
+            required
+            min="0.5"
+            step="0.5"
+            placeholder="15"
+            class="w-full px-3 py-2 rounded-lg bg-espresso-void border border-cream-muted/20 focus:border-gold font-mono text-xs sm:text-sm text-cream outline-none"
+          />
+        </div>
+
+        <div class="sm:col-span-3 pt-1">
+          <button type="submit" class="w-full py-2 px-4 rounded-xl bg-gold hover:bg-gold-hover text-espresso-void text-xs sm:text-sm font-bold transition cursor-pointer">
+            Save Discount Code
+          </button>
+        </div>
+      </form>
+
+      <div id="discounts-list-container" class="flex flex-col gap-2 max-h-60 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Make Deals Modal -->
+  <div id="deals-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="deals-title">
+    <div class="w-full max-w-2xl rounded-2xl bg-espresso-elevated border border-gold/55 p-5 sm:p-6 flex flex-col gap-4 shadow-2xl my-auto">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-cream-muted/20">
+        <div>
+          <h3 id="deals-title" class="font-serif text-xl sm:text-2xl font-bold text-cream">Make Deals</h3>
+          <p class="font-mono text-[11px] text-cream-muted mt-0.5">Combo/bundle fixed EGP price, % or EGP item/category discounts, and BOGO/multi-buy deals (Zero Tax)</p>
+        </div>
+        <button type="button" onclick="closeDealsModal()" class="px-3 py-1 rounded-lg bg-espresso-surface border border-cream-muted/20 hover:border-gold text-xs font-semibold text-cream cursor-pointer">
+          Close
+        </button>
+      </div>
+
+      <form id="deal-editor-form" onsubmit="handleSaveDealRecord(event)" class="rounded-xl bg-espresso-void border border-cream-muted/20 p-4 flex flex-col gap-3">
+        <input type="hidden" id="deal-record-id" />
+        <div class="flex items-center justify-between gap-2">
+          <span id="deal-editor-label" class="font-mono text-xs font-bold uppercase tracking-wider text-gold">Create Deal</span>
+          <button type="button" onclick="resetDealEditor()" class="px-2.5 py-1 rounded-lg bg-espresso-surface border border-cream-muted/20 hover:border-gold text-[11px] font-semibold text-cream-muted hover:text-cream cursor-pointer">
+            Reset
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="flex flex-col gap-1 sm:col-span-2">
+            <label for="deal-name-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Deal Title</label>
+            <input
+              type="text"
+              id="deal-name-field"
+              required
+              placeholder="e.g. Spanish Latte + Croissant Bundle"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs sm:text-sm text-cream outline-none"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="deal-kind-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Deal Type</label>
+            <select
+              id="deal-kind-field"
+              onchange="syncDealKindFields()"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs sm:text-sm text-cream outline-none"
+            >
+              <option value="bundle_fixed">Combo / Bundle Fixed Price (EGP)</option>
+              <option value="item_percent">Percentage Discount (%)</option>
+              <option value="item_fixed">Fixed EGP Discount</option>
+              <option value="bogo_multibuy">BOGO / Multi-Buy</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Combo / Bundle Fixed Price -->
+        <div id="deal-kind-bundle" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="flex flex-col gap-1">
+            <label for="deal-item-primary" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Primary Item</label>
+            <select
+              id="deal-item-primary"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs text-cream outline-none"
+            ></select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="deal-item-secondary" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Second Item (Optional)</label>
+            <select
+              id="deal-item-secondary"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs text-cream outline-none"
+            ></select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="deal-bundle-price-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Fixed Price (EGP)</label>
+            <input
+              type="number"
+              id="deal-bundle-price-field"
+              min="0"
+              step="0.5"
+              placeholder="120"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-xs sm:text-sm text-cream outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- % or EGP Item / Category Discount -->
+        <div id="deal-kind-discount" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 hidden">
+          <div class="flex flex-col gap-1">
+            <label for="deal-category-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Category</label>
+            <select
+              id="deal-category-field"
+              onchange="populateDealScopeItems()"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs text-cream outline-none"
+            ></select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="deal-scope-item-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Specific Item</label>
+            <select
+              id="deal-scope-item-field"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs text-cream outline-none"
+            ></select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label id="deal-amount-label" for="deal-amount-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Discount (%)</label>
+            <input
+              type="number"
+              id="deal-amount-field"
+              min="0.5"
+              step="0.5"
+              placeholder="20"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-xs sm:text-sm text-cream outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- BOGO / Multi-Buy -->
+        <div id="deal-kind-multibuy" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 hidden">
+          <div class="flex flex-col gap-1">
+            <label for="deal-multibuy-item-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Item</label>
+            <select
+              id="deal-multibuy-item-field"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs text-cream outline-none"
+            ></select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="deal-buy-qty-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Buy Qty</label>
+            <input
+              type="number"
+              id="deal-buy-qty-field"
+              min="1"
+              step="1"
+              value="2"
+              class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-xs sm:text-sm text-cream outline-none"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="deal-get-qty-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Get Qty / Fixed EGP</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input
+                type="number"
+                id="deal-get-qty-field"
+                min="1"
+                step="1"
+                value="1"
+                class="w-full px-2.5 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-xs text-cream outline-none"
+              />
+              <input
+                type="number"
+                id="deal-multibuy-price-field"
+                min="0"
+                step="0.5"
+                placeholder="Auto"
+                class="w-full px-2.5 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold font-mono text-xs text-cream outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="deal-note-field" class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Notes (Optional)</label>
+          <input
+            type="text"
+            id="deal-note-field"
+            placeholder="e.g. Daily counter bundle"
+            class="w-full px-3 py-2 rounded-lg bg-espresso-surface border border-cream-muted/20 focus:border-gold text-xs text-cream outline-none"
+          />
+        </div>
+
+        <div class="flex justify-end pt-1">
+          <button type="submit" class="px-5 py-2 rounded-xl bg-gold hover:bg-gold-hover text-espresso-void text-xs sm:text-sm font-bold transition cursor-pointer">
+            Save Deal
+          </button>
+        </div>
+      </form>
+
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">Saved Deals</span>
+          <span id="deals-total-badge" class="font-mono text-xs font-bold text-gold">0 Deals</span>
+        </div>
+        <div id="deals-list-container" class="flex flex-col gap-2 max-h-60 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Roasted. Cashier Order Terminal (cashier.html)
+     * - 109 menu items across the 8 ordered categories:
+     *   1. Hot Drinks, 2. Cold Drinks, 3. Frappes, 4. Ice Cream (1/2/3 Scoops),
+     *   5. Smoothies, 6. Milkshake, 7. Desserts (normalizing Pastries/Pastry to Desserts),
+     *   8. Additions (fixed EGP price).
+     * - Tea with Milk (#15 in Hot Drinks) medium-only at 35 EGP.
+     * - Zero emojis, zero tax calculations, all prices in EGP.
+     * - Cross-tab persistence under roasted_menu_v1, roasted_order_v1, roasted_deals_v1,
+     *   roasted_discounts_v1 (+ roasted_orders_v1) with nile_roast_* fallbacks and
+     *   BroadcastChannel('roasted_sync') + window 'storage' events.
+     */
+
+    const STORAGE = {
+      menu: "roasted_menu_v1",
+      legacyMenus: ["nile_roast_menu_v1", "nile_roast_v1", "roasted_menu_v2", "roasted_v1"],
+      orderDraft: "roasted_order_v1",
+      legacyDrafts: ["nile_roast_order_v1", "roasted_order_v2"],
+      deals: "roasted_deals_v1",
+      legacyDeals: ["nile_roast_deals_v1", "roasted_deals_v2"],
+      discounts: "roasted_discounts_v1",
+      legacyDiscounts: ["nile_roast_discounts_v1", "roasted_discounts_v2"],
+      orders: "roasted_orders_v1",
+      legacyOrders: ["nile_roast_orders_v1", "roasted_orders_v2"]
+    };
+
+    const ORDERED_CATEGORIES = [
+      "Hot Drinks",
+      "Cold Drinks",
+      "Frappes",
+      "Ice Cream",
+      "Smoothies",
+      "Milkshake",
+      "Desserts",
+      "Additions"
+    ];
+
+    const SIZE_LABELS = ["Small", "Medium", "Large"];
+    const SCOOP_LABELS = ["1 Scoop", "2 Scoops", "3 Scoops"];
+
+    // All 109 items across the 8 ordered categories
+    const DEFAULT_ITEMS = [
+      // 1. Hot Drinks (#1 - #17)
+      { id: "hd-1", number: 1, category: "Hot Drinks", name: "Espresso", description: "Concentrated single shot of freshly roasted specialty espresso with golden crema.", sizes: { Small: 30 } },
+      { id: "hd-2", number: 2, category: "Hot Drinks", name: "Double Espresso", description: "Bold double shot of signature espresso extracted for deep aroma and full body.", sizes: { Small: 45 } },
+      { id: "hd-3", number: 3, category: "Hot Drinks", name: "Macchiato", description: "Rich espresso shot marked with a delicate dollop of steamed milk foam.", sizes: { Small: 35 } },
+      { id: "hd-4", number: 4, category: "Hot Drinks", name: "Caramel Macchiato", description: "Steamed milk layered with bold espresso and finished with sweet caramel drizzle.", sizes: { Small: 50, Medium: 60, Large: 70 } },
+      { id: "hd-5", number: 5, category: "Hot Drinks", name: "Cortado", description: "Equal parts rich espresso and warm silky micro-foam milk for smooth balance.", sizes: { Small: 55 } },
+      { id: "hd-6", number: 6, category: "Hot Drinks", name: "Flat White", description: "Velvety micro-foamed milk folded smoothly over a double espresso base.", sizes: { Small: 65 } },
+      { id: "hd-7", number: 7, category: "Hot Drinks", name: "Americano", description: "Freshly pulled espresso lengthened with hot water for a clean, aromatic cup.", sizes: { Small: 65, Medium: 80, Large: 75 } },
+      { id: "hd-8", number: 8, category: "Hot Drinks", name: "Cappuccino", description: "Classic espresso balanced with steamed milk and a thick, airy foam cap.", sizes: { Small: 85, Medium: 95, Large: 105 } },
+      { id: "hd-9", number: 9, category: "Hot Drinks", name: "Latte", description: "Smooth espresso combined with generous steamed milk and a light silky finish.", sizes: { Small: 70, Medium: 85, Large: 95 } },
+      { id: "hd-10", number: 10, category: "Hot Drinks", name: "Spanish Latte", description: "Creamy espresso latte sweetened with rich condensed milk for a velvety sip.", sizes: { Small: 75, Medium: 90, Large: 100 } },
+      { id: "hd-11", number: 11, category: "Hot Drinks", name: "Pumpkin Spice Latte", description: "Warm autumn-spiced espresso latte infused with cinnamon, nutmeg, and clove.", sizes: { Small: 105, Medium: 115, Large: 125 } },
+      { id: "hd-12", number: 12, category: "Hot Drinks", name: "Hot Chocolate", description: "Rich melted cocoa steamed with velvety milk for a comforting chocolate cup.", sizes: { Small: 50, Medium: 60, Large: 75 } },
+      { id: "hd-13", number: 13, category: "Hot Drinks", name: "Tea", description: "Classic black tea leaves steeped hot for a brisk, soothing brew.", sizes: { Medium: 20 } },
+      { id: "hd-14", number: 14, category: "Hot Drinks", name: "Green Tea", description: "Delicate steamed green tea leaves brewed gently for a crisp, clean finish.", sizes: { Medium: 30 } },
+      { id: "hd-15", number: 15, category: "Hot Drinks", name: "Tea with Milk", description: "Steeped black tea blended with warm steamed milk for a smooth cup.", sizes: { Medium: 35 } },
+      { id: "hd-16", number: 16, category: "Hot Drinks", name: "Turkish Coffee", description: "Finely ground dark-roast coffee simmered slowly for a rich traditional cup.", sizes: { Small: 30 } },
+      { id: "hd-17", number: 17, category: "Hot Drinks", name: "French Coffee", description: "Smooth roasted coffee blended with warm milk for a mellow, creamy cup.", sizes: { Medium: 30 } },
+
+      // 2. Cold Drinks (#18 - #31)
+      { id: "cd-18", number: 18, category: "Cold Drinks", name: "Iced Caramel Macchiato", description: "Chilled milk and espresso layered over ice with sweet caramel drizzle.", sizes: { Small: 75, Medium: 90, Large: 105 } },
+      { id: "cd-19", number: 19, category: "Cold Drinks", name: "Iced Americano", description: "Fresh espresso poured over cold water and crystal ice for crisp clarity.", sizes: { Small: 80, Medium: 90, Large: 100 } },
+      { id: "cd-20", number: 20, category: "Cold Drinks", name: "Iced Cappuccino", description: "Chilled espresso and cold milk crowned with a thick, velvety cold foam.", sizes: { Small: 90, Medium: 100, Large: 110 } },
+      { id: "cd-21", number: 21, category: "Cold Drinks", name: "Iced Latte", description: "Smooth espresso poured over chilled milk and ice cubes for a refreshing classic.", sizes: { Small: 80, Medium: 90, Large: 100 } },
+      { id: "cd-22", number: 22, category: "Cold Drinks", name: "Iced Spanish Latte", description: "Bold espresso shaken with sweetened condensed milk and served over ice.", sizes: { Small: 90, Medium: 105, Large: 115 } },
+      { id: "cd-23", number: 23, category: "Cold Drinks", name: "Iced Pumpkin Spice Latte", description: "Chilled spiced latte blending warm seasonal spices with cold espresso and milk.", sizes: { Small: 105, Medium: 120, Large: 135 } },
+      { id: "cd-24", number: 24, category: "Cold Drinks", name: "Iced Mocha", description: "Rich chocolate sauce and espresso stirred into cold milk over ice.", sizes: { Small: 80, Medium: 95, Large: 105 } },
+      { id: "cd-25", number: 25, category: "Cold Drinks", name: "Iced Matcha", description: "Smooth green matcha whisked and poured over cold milk and ice.", sizes: { Small: 85, Medium: 95, Large: 110 } },
+      { id: "cd-26", number: 26, category: "Cold Drinks", name: "Iced Tea", description: "Freshly brewed chilled tea served crisp over ice for an invigorating sip.", sizes: { Small: 50, Medium: 55, Large: 65 } },
+      { id: "cd-27", number: 27, category: "Cold Drinks", name: "Pina Colada", description: "Chilled tropical pineapple and creamy coconut cooler served over ice.", sizes: { Small: 85, Medium: 95, Large: 105 } },
+      { id: "cd-28", number: 28, category: "Cold Drinks", name: "Lemonade", description: "Fresh-squeezed bright lemon cooler balanced with light sweetness over ice.", sizes: { Small: 35, Medium: 45, Large: 55 } },
+      { id: "cd-29", number: 29, category: "Cold Drinks", name: "Mint Lemonade", description: "Zesty chilled lemonade blended with fresh garden mint leaves over ice.", sizes: { Small: 45, Medium: 55, Large: 65 } },
+      { id: "cd-30", number: 30, category: "Cold Drinks", name: "Vanilla Lemonade", description: "Refreshing citrus lemonade rounded with a smooth hint of vanilla.", sizes: { Small: 55, Medium: 65, Large: 75 } },
+      { id: "cd-31", number: 31, category: "Cold Drinks", name: "Chocolate Milk", description: "Chilled creamy milk blended with smooth cocoa for a classic sweet sip.", sizes: { Small: 20, Medium: 30, Large: 45 } },
+
+      // 3. Frappes (#32 - #43)
+      { id: "fr-32", number: 32, category: "Frappes", name: "Vanilla Frappe", description: "Ice-blended creamy frappe infused with smooth aromatic vanilla sweetness.", sizes: { Small: 75, Medium: 85, Large: 95 } },
+      { id: "fr-33", number: 33, category: "Frappes", name: "Chocolate Frappe", description: "Rich cocoa ice-blended frappe whipped to a thick, frosty texture.", sizes: { Small: 85, Medium: 95, Large: 110 } },
+      { id: "fr-34", number: 34, category: "Frappes", name: "Caramel Frappe", description: "Blended iced coffee frappe swirled with rich, buttery caramel notes.", sizes: { Small: 95, Medium: 110, Large: 120 } },
+      { id: "fr-35", number: 35, category: "Frappes", name: "Strawberry Frappe", description: "Frosty cream frappe blended with sweet sun-ripened strawberry flavor.", sizes: { Small: 105, Medium: 120, Large: 130 } },
+      { id: "fr-36", number: 36, category: "Frappes", name: "Mango Frappe", description: "Tropical mango blended with ice for a smooth, refreshing frosty cup.", sizes: { Small: 110, Medium: 125, Large: 135 } },
+      { id: "fr-37", number: 37, category: "Frappes", name: "Greek Frappe", description: "Traditional frothy iced coffee shaken and blended for a bold foam finish.", sizes: { Small: 115, Medium: 130, Large: 150 } },
+      { id: "fr-38", number: 38, category: "Frappes", name: "Mocha Frappe", description: "Espresso and rich chocolate blended smooth with ice for a frosty treat.", sizes: { Small: 95, Medium: 110, Large: 120 } },
+      { id: "fr-39", number: 39, category: "Frappes", name: "White Chocolate Mocha Frappe", description: "Velvety white chocolate and espresso blended with ice into a creamy frappe.", sizes: { Small: 105, Medium: 115, Large: 125 } },
+      { id: "fr-40", number: 40, category: "Frappes", name: "Matcha Frappe", description: "Earthy green matcha blended with milk and ice for a smooth, cool frappe.", sizes: { Small: 90, Medium: 100, Large: 110 } },
+      { id: "fr-41", number: 41, category: "Frappes", name: "Espresso Frappe", description: "Double-strength espresso ice-blended for an icy, bold coffee beverage.", sizes: { Small: 80, Medium: 95, Large: 105 } },
+      { id: "fr-42", number: 42, category: "Frappes", name: "Cookies & Cream Frappe", description: "Creamy vanilla frappe blended with crunchy chocolate cookie pieces.", sizes: { Small: 85, Medium: 100, Large: 110 } },
+      { id: "fr-43", number: 43, category: "Frappes", name: "Frappuccino", description: "Signature house ice-blended coffee beverage with a silky finish.", sizes: { Small: 105, Medium: 110, Large: 115 } },
+
+      // 4. Ice Cream (#44 - #59 — 1 Scoop / 2 Scoops / 3 Scoops)
+      { id: "ic-44", number: 44, category: "Ice Cream", name: "Vanilla Ice Cream", description: "Classic creamy vanilla ice cream scooped fresh to order.", scoops: { "1 Scoop": 25, "2 Scoops": 30, "3 Scoops": 45 } },
+      { id: "ic-45", number: 45, category: "Ice Cream", name: "Chocolate Ice Cream", description: "Rich, velvety dark cocoa ice cream with a smooth, decadent finish.", scoops: { "1 Scoop": 30, "2 Scoops": 35, "3 Scoops": 50 } },
+      { id: "ic-46", number: 46, category: "Ice Cream", name: "Fudge Ice Cream", description: "Dense chocolate fudge ice cream swirled with rich cocoa depth.", scoops: { "1 Scoop": 40, "2 Scoops": 45, "3 Scoops": 60 } },
+      { id: "ic-47", number: 47, category: "Ice Cream", name: "Mint Chocolate Ice Cream", description: "Cool, refreshing peppermint ice cream studded with dark chocolate flakes.", scoops: { "1 Scoop": 45, "2 Scoops": 55, "3 Scoops": 65 } },
+      { id: "ic-48", number: 48, category: "Ice Cream", name: "Mango Ice Cream", description: "Bright, aromatic tropical mango ice cream churned smooth and fruity.", scoops: { "1 Scoop": 40, "2 Scoops": 45, "3 Scoops": 60 } },
+      { id: "ic-49", number: 49, category: "Ice Cream", name: "Strawberry Ice Cream", description: "Sweet, creamy strawberry ice cream bursting with berry flavor.", scoops: { "1 Scoop": 40, "2 Scoops": 45, "3 Scoops": 60 } },
+      { id: "ic-50", number: 50, category: "Ice Cream", name: "Blueberry Ice Cream", description: "Velvety cream base swirled with tangy-sweet wild blueberry.", scoops: { "1 Scoop": 45, "2 Scoops": 55, "3 Scoops": 65 } },
+      { id: "ic-51", number: 51, category: "Ice Cream", name: "Mix Berry Ice Cream", description: "Vibrant medley of berries folded into sweet creamy ice cream.", scoops: { "1 Scoop": 50, "2 Scoops": 60, "3 Scoops": 75 } },
+      { id: "ic-52", number: 52, category: "Ice Cream", name: "Pistachio Ice Cream", description: "Roasted nutty pistachio ice cream with an authentic, velvety finish.", scoops: { "1 Scoop": 60, "2 Scoops": 70, "3 Scoops": 80 } },
+      { id: "ic-53", number: 53, category: "Ice Cream", name: "Cherry Ice Cream", description: "Sweet dark cherry ice cream offering a bright, fruity scoop.", scoops: { "1 Scoop": 45, "2 Scoops": 55, "3 Scoops": 65 } },
+      { id: "ic-54", number: 54, category: "Ice Cream", name: "Watermelon Ice Cream", description: "Light, crisp summer watermelon scoop crafted for warm afternoons.", scoops: { "1 Scoop": 50, "2 Scoops": 60, "3 Scoops": 70 } },
+      { id: "ic-55", number: 55, category: "Ice Cream", name: "Oreo Ice Cream", description: "Sweet cream ice cream packed with crunchy crushed cookie bits.", scoops: { "1 Scoop": 35, "2 Scoops": 45, "3 Scoops": 55 } },
+      { id: "ic-56", number: 56, category: "Ice Cream", name: "Cookies & Cream Ice Cream", description: "Rich vanilla cream churned with generous chocolate cookie crumbles.", scoops: { "1 Scoop": 40, "2 Scoops": 50, "3 Scoops": 65 } },
+      { id: "ic-57", number: 57, category: "Ice Cream", name: "Cotton Candy Ice Cream", description: "Playful spun-sugar cotton candy ice cream with a silky scoop.", scoops: { "1 Scoop": 50, "2 Scoops": 55, "3 Scoops": 70 } },
+      { id: "ic-58", number: 58, category: "Ice Cream", name: "Lotus Biscoff Ice Cream", description: "Caramelized spiced biscuit ice cream swirled with Biscoff crumbs.", scoops: { "1 Scoop": 60, "2 Scoops": 70, "3 Scoops": 80 } },
+      { id: "ic-59", number: 59, category: "Ice Cream", name: "Cheesecake Ice Cream", description: "Creamy cheesecake scoop with subtle biscuit richness.", scoops: { "1 Scoop": 50, "2 Scoops": 60, "3 Scoops": 75 } },
+
+      // 5. Smoothies (#60 - #71)
+      { id: "sm-60", number: 60, category: "Smoothies", name: "Mango Smoothie", description: "Thick, velvety mango smoothie blended chilled for pure tropical sweetness.", sizes: { Small: 105, Medium: 115, Large: 125 } },
+      { id: "sm-61", number: 61, category: "Smoothies", name: "Strawberry Smoothie", description: "Fruity strawberry smoothie blended smooth for a bright, refreshing cup.", sizes: { Small: 100, Medium: 110, Large: 115 } },
+      { id: "sm-62", number: 62, category: "Smoothies", name: "Blueberry Smoothie", description: "Wild blueberries blended into a vibrant, creamy smoothie.", sizes: { Small: 100, Medium: 110, Large: 115 } },
+      { id: "sm-63", number: 63, category: "Smoothies", name: "Mixed Berry Smoothie", description: "Assorted berries blended into a rich, tangy-sweet chilled smoothie.", sizes: { Small: 110, Medium: 120, Large: 130 } },
+      { id: "sm-64", number: 64, category: "Smoothies", name: "Peanut Butter Banana Smoothie", description: "Hearty blend of ripe sweet banana and roasted creamy peanut butter.", sizes: { Small: 90, Medium: 100, Large: 105 } },
+      { id: "sm-65", number: 65, category: "Smoothies", name: "Watermelon Smoothie", description: "Crisp, hydrating watermelon blended icy and light for warm days.", sizes: { Small: 95, Medium: 105, Large: 110 } },
+      { id: "sm-66", number: 66, category: "Smoothies", name: "Peach Cobbler Smoothie", description: "Sweet orchard peach blended with warm bakery cinnamon notes.", sizes: { Small: 90, Medium: 100, Large: 115 } },
+      { id: "sm-67", number: 67, category: "Smoothies", name: "Acai Berry Smoothie", description: "Deep acai berry smoothie blended thick, bold, and refreshing.", sizes: { Small: 95, Medium: 110, Large: 125 } },
+      { id: "sm-68", number: 68, category: "Smoothies", name: "Blackberry Lemon Smoothie", description: "Tart-sweet blackberries brightened with a crisp squeeze of lemon.", sizes: { Small: 110, Medium: 120, Large: 130 } },
+      { id: "sm-69", number: 69, category: "Smoothies", name: "Kiwi Lime Smoothie", description: "Zesty green kiwi and tangy lime blended for a brisk sip.", sizes: { Small: 100, Medium: 115, Large: 130 } },
+      { id: "sm-70", number: 70, category: "Smoothies", name: "Mocha Cold Brew Smoothie", description: "Smooth cold brew coffee and rich cocoa blended into a chilled smoothie.", sizes: { Small: 80, Medium: 95, Large: 110 } },
+      { id: "sm-71", number: 71, category: "Smoothies", name: "Cherry Vanilla Smoothie", description: "Sweet cherries and aromatic vanilla blended into a velvety cup.", sizes: { Small: 85, Medium: 95, Large: 105 } },
+
+      // 6. Milkshake (#72 - #83)
+      { id: "ms-72", number: 72, category: "Milkshake", name: "Vanilla Milkshake", description: "Classic thick vanilla ice cream milkshake spun smooth and creamy.", sizes: { Small: 85, Medium: 95, Large: 105 } },
+      { id: "ms-73", number: 73, category: "Milkshake", name: "Chocolate Milkshake", description: "Rich cocoa milkshake blended thick with velvety chocolate ice cream.", sizes: { Small: 90, Medium: 100, Large: 110 } },
+      { id: "ms-74", number: 74, category: "Milkshake", name: "Nutella Milkshake", description: "Roasted hazelnut-cocoa spread blended into a creamy milkshake.", sizes: { Small: 100, Medium: 110, Large: 120 } },
+      { id: "ms-75", number: 75, category: "Milkshake", name: "Oreo Milkshake", description: "Thick vanilla ice cream shake blended with crushed sandwich cookies.", sizes: { Small: 90, Medium: 100, Large: 110 } },
+      { id: "ms-76", number: 76, category: "Milkshake", name: "Cookies & Cream Milkshake", description: "Creamy milkshake folded with generous chocolate cookie crumbles.", sizes: { Small: 95, Medium: 105, Large: 115 } },
+      { id: "ms-77", number: 77, category: "Milkshake", name: "Salted Caramel Milkshake", description: "Sweet golden caramel milkshake balanced with a subtle salt finish.", sizes: { Small: 110, Medium: 120, Large: 130 } },
+      { id: "ms-78", number: 78, category: "Milkshake", name: "Mint Chocolate Chip Milkshake", description: "Cool mint ice cream shake loaded with rich chocolate chip texture.", sizes: { Small: 105, Medium: 115, Large: 120 } },
+      { id: "ms-79", number: 79, category: "Milkshake", name: "Lotus Biscoff Milkshake", description: "Spiced caramelized biscuit milkshake blended thick with Biscoff.", sizes: { Small: 110, Medium: 115, Large: 125 } },
+      { id: "ms-80", number: 80, category: "Milkshake", name: "Peanut Butter Milkshake", description: "Creamy roasted peanut butter milkshake spun with vanilla ice cream.", sizes: { Small: 115, Medium: 125, Large: 135 } },
+      { id: "ms-81", number: 81, category: "Milkshake", name: "Cinnamon Toast Crunch Milkshake", description: "Warm cinnamon-sugar cereal milkshake blended for a spiced finish.", sizes: { Small: 130, Medium: 140, Large: 150 } },
+      { id: "ms-82", number: 82, category: "Milkshake", name: "White Chocolate Raspberry Milkshake", description: "Silky white chocolate milkshake swirled with tangy-sweet raspberry.", sizes: { Small: 120, Medium: 125, Large: 135 } },
+      { id: "ms-83", number: 83, category: "Milkshake", name: "Espresso Coffee Milkshake", description: "Freshly pulled espresso blended into creamy vanilla ice cream.", sizes: { Small: 90, Medium: 100, Large: 110 } },
+
+      // 7. Desserts (#84 - #97)
+      { id: "ds-84", number: 84, category: "Desserts", name: "Croissant", description: "Flaky, golden butter pastry baked with delicate layered crumb.", sizes: { Medium: 70 } },
+      { id: "ds-85", number: 85, category: "Desserts", name: "Chocolate Croissant", description: "Crisp laminated butter croissant filled with melted dark chocolate.", sizes: { Medium: 85 } },
+      { id: "ds-86", number: 86, category: "Desserts", name: "Cookie", description: "Golden-baked cookie with crisp edges and a soft chewy center.", sizes: { Small: 35, Medium: 45, Large: 50 } },
+      { id: "ds-87", number: 87, category: "Desserts", name: "Chocolate Cookie", description: "Rich cocoa cookie baked soft and studded with chocolate chunks.", sizes: { Small: 40, Medium: 50, Large: 60 } },
+      { id: "ds-88", number: 88, category: "Desserts", name: "Double Chocolate Cookie", description: "Intense dark cocoa cookie loaded with milk and dark chocolate chips.", sizes: { Small: 45, Medium: 55, Large: 65 } },
+      { id: "ds-89", number: 89, category: "Desserts", name: "Brownie", description: "Dense, fudgy dark chocolate brownie square with a crackly top.", sizes: { Small: 30, Medium: 35, Large: 40 } },
+      { id: "ds-90", number: 90, category: "Desserts", name: "Brookie", description: "Half fudgy chocolate brownie, half chewy chocolate chip cookie.", sizes: { Small: 35, Medium: 45, Large: 50 } },
+      { id: "ds-91", number: 91, category: "Desserts", name: "Vanilla Cupcake", description: "Tender vanilla sponge cupcake crowned with silky vanilla frosting.", sizes: { Small: 45, Medium: 50, Large: 55 } },
+      { id: "ds-92", number: 92, category: "Desserts", name: "Chocolate Cupcake", description: "Moist cocoa cupcake finished with whipped chocolate frosting.", sizes: { Small: 50, Medium: 55, Large: 60 } },
+      { id: "ds-93", number: 93, category: "Desserts", name: "Cheesecake", description: "Smooth, creamy baked cheesecake slice on a crisp biscuit crust.", sizes: { Small: 65, Medium: 70, Large: 80 } },
+      { id: "ds-94", number: 94, category: "Desserts", name: "Blueberry Cheesecake", description: "Velvety baked cheesecake topped with wild blueberry compote.", sizes: { Small: 75, Medium: 80, Large: 90 } },
+      { id: "ds-95", number: 95, category: "Desserts", name: "Chocolate Cake", description: "Multi-layered moist chocolate sponge cake coated in rich fudge.", sizes: { Small: 60, Medium: 70, Large: 80 } },
+      { id: "ds-96", number: 96, category: "Desserts", name: "Tiramisu", description: "Espresso-soaked ladyfingers layered with mascarpone cream and cocoa.", sizes: { Small: 80, Medium: 90, Large: 100 } },
+      { id: "ds-97", number: 97, category: "Desserts", name: "Cinnabon", description: "Warm swirled cinnamon roll finished with rich cream cheese glaze.", sizes: { Small: 95, Medium: 110, Large: 120 } },
+
+      // 8. Additions (#98 - #109 — Fixed EGP price)
+      { id: "ad-98", number: 98, category: "Additions", name: "Extra Shot", description: "Additional concentrated shot of freshly pulled specialty espresso.", price: 20 },
+      { id: "ad-99", number: 99, category: "Additions", name: "1 Hazelnut Pump", description: "Roasted hazelnut syrup pump to add nutty sweetness to any drink.", price: 20 },
+      { id: "ad-100", number: 100, category: "Additions", name: "1 Vanilla Pump", description: "Classic aromatic vanilla syrup pump for hot or iced beverages.", price: 15 },
+      { id: "ad-101", number: 101, category: "Additions", name: "1 Whip Cream Pump", description: "Light, airy whipped cream topping to finish your coffee or frappe.", price: 25 },
+      { id: "ad-102", number: 102, category: "Additions", name: "1 Caramel Pump", description: "Rich golden caramel syrup pump for smooth buttery sweetness.", price: 25 },
+      { id: "ad-103", number: 103, category: "Additions", name: "1 Mango Pump", description: "Bright tropical mango syrup pump for iced drinks and coolers.", price: 30 },
+      { id: "ad-104", number: 104, category: "Additions", name: "1 Strawberry Pump", description: "Sweet strawberry syrup pump to customize shakes or iced drinks.", price: 25 },
+      { id: "ad-105", number: 105, category: "Additions", name: "1 Blueberry Pump", description: "Wild blueberry syrup pump for fruity beverage customization.", price: 20 },
+      { id: "ad-106", number: 106, category: "Additions", name: "1 Cherry Pump", description: "Sweet cherry syrup pump for coffee, sodas, or shakes.", price: 20 },
+      { id: "ad-107", number: 107, category: "Additions", name: "1 Splash of Milk", description: "Extra splash of fresh cold or steamed milk to soften your brew.", price: 10 },
+      { id: "ad-108", number: 108, category: "Additions", name: "1 Tea Spoon Suger", description: "Single teaspoon of sugar for subtle sweetness.", price: 5 },
+      { id: "ad-109", number: 109, category: "Additions", name: "Fresh Mint", description: "Crisp garden mint leaves for cooling herbal aroma.", price: 5 }
+    ];
+
+    // State
+    let catalog = [];
+    let orders = [];
+    let deals = [];
+    let discounts = [];
+    let catalogExpanded = false;
+    let walkInExpanded = true;
+    let activeBrowserCat = null;
+    let chimeOn = true;
+    let seenNewOrderIds = new Set();
+    let toastTimer = null;
+
+    // Detail Modal State
+    let detailItemId = null;
+    let detailOptionLabel = null;
+
+    // Walk-In Order Builder State
+    let walkInLines = [];
+    let walkInDiscount = null;
+
+    // BroadcastChannel('roasted_sync')
+    let channel = null;
+    try {
+      if ("BroadcastChannel" in window) {
+        channel = new BroadcastChannel("roasted_sync");
+        channel.addEventListener("message", (ev) => handleChannelMessage(ev?.data));
+      }
+    } catch (_) {}
+
+    function postSync(type, extra = {}) {
+      const msg = { type, timestamp: Date.now(), ...extra };
+      try {
+        if (channel) channel.postMessage(msg);
+      } catch (_) {}
+    }
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtEgp(n) {
+      return `${(Number(n) || 0).toFixed(2)} EGP`;
+    }
+
+    function fmtShortEgp(n) {
+      const v = Number(n) || 0;
+      return Number.isInteger(v) ? `${v} EGP` : `${v.toFixed(2)} EGP`;
+    }
+
+    function showToast(text, isError = false) {
+      const wrap = document.getElementById("toast-wrap");
+      const box = document.getElementById("toast-box");
+      const msg = document.getElementById("toast-message");
+      if (!wrap || !box || !msg) return;
+
+      msg.textContent = text;
+      box.className = isError
+        ? "rounded-xl bg-red-950/85 border border-red-400/60 px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-cream shadow-md"
+        : "rounded-xl bg-espresso-elevated border border-gold/55 px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-cream shadow-md";
+
+      wrap.classList.remove("hidden");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        wrap.classList.add("hidden");
+      }, 3400);
+    }
+
+    function hideToast() {
+      document.getElementById("toast-wrap")?.classList.add("hidden");
+    }
+
+    // Web Audio API chime alert on incoming orders
+    function playNewOrderChime() {
+      if (!chimeOn) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = [587.33, 880];
+
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.055, now + idx * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.24);
+        });
+
+        setTimeout(() => ctx.close().catch(() => {}), 750);
+      } catch (_) {}
+    }
+
+    function toggleChimeAlert() {
+      chimeOn = !chimeOn;
+      const btn = document.getElementById("chime-toggle-btn");
+      if (btn) btn.textContent = chimeOn ? "Chime: On" : "Chime: Off";
+      showToast(chimeOn ? "New order chime enabled." : "New order chime muted.");
+    }
+
+    function toggleWalkInPanel() {
+      walkInExpanded = !walkInExpanded;
+      const sec = document.getElementById("walkin-builder-section");
+      const btn = document.getElementById("walkin-toggle-btn");
+      if (sec) sec.classList.toggle("hidden", !walkInExpanded);
+      if (btn) btn.setAttribute("aria-expanded", String(walkInExpanded));
+    }
+
+    // Normalize legacy Pastries/Pastry and alias categories to the 8 ordered categories
+    function normalizeCat(raw) {
+      const s = String(raw || "").trim();
+      if (ORDERED_CATEGORIES.includes(s)) return s;
+      const l = s.toLowerCase();
+      if (["pastries", "pastry", "dessert", "desserts & pastries"].includes(l)) return "Desserts";
+      if (["hot beverages", "hot beverage", "hot drink"].includes(l)) return "Hot Drinks";
+      if (["iced beverages", "iced beverage", "iced drinks", "cold drink"].includes(l)) return "Cold Drinks";
+      if (["juices", "juice", "frappe"].includes(l)) return "Frappes";
+      if (["ice creams", "ice cream scoop"].includes(l)) return "Ice Cream";
+      if (["smoothie"].includes(l)) return "Smoothies";
+      if (["milkshakes"].includes(l)) return "Milkshake";
+      if (["addition"].includes(l)) return "Additions";
+      return null;
+    }
+
+    function getOptionsForItem(item) {
+      if (!item) return [];
+      if (item.scoops && typeof item.scoops === "object") {
+        return SCOOP_LABELS
+          .filter((lbl) => Number.isFinite(Number(item.scoops[lbl])) && Number(item.scoops[lbl]) >= 0)
+          .map((label) => ({ label, price: Number(item.scoops[label]) }));
+      }
+      if (item.sizes && typeof item.sizes === "object") {
+        return SIZE_LABELS
+          .filter((lbl) => Number.isFinite(Number(item.sizes[lbl])) && Number(item.sizes[lbl]) >= 0)
+          .map((label) => ({ label, price: Number(item.sizes[label]) }));
+      }
+      if (Number.isFinite(Number(item.price)) && Number(item.price) >= 0) {
+        return [{ label: "Fixed", price: Number(item.price) }];
+      }
+      return [];
+    }
+
+    function getChipSummaryPrice(item) {
+      const opts = getOptionsForItem(item);
+      if (opts.length > 0) {
+        if (opts.length === 1) return `${opts[0].label}: ${fmtShortEgp(opts[0].price)}`;
+        return opts.map((o) => fmtShortEgp(o.price)).join("/");
+      }
+      return fmtShortEgp(item.price);
+    }
+
+    function getOptionPrice(item, optLabel) {
+      const opts = getOptionsForItem(item);
+      if (opts.length > 0) {
+        const hit = opts.find((o) => o.label === optLabel) || opts[0];
+        return Number(hit.price) || 0;
+      }
+      return Number(item.price) || 0;
+    }
+
+    function normalizeItem(raw, idx) {
+      if (!raw || typeof raw !== "object") return null;
+      const category = normalizeCat(raw.category);
+      if (!category) return null;
+
+      const name = String(raw.name || "").trim();
+      if (!name) return null;
+
+      const number =
+        Number.isFinite(Number(raw.number)) && Number(raw.number) > 0
+          ? Math.floor(Number(raw.number))
+          : idx + 1;
+
+      const description =
+        typeof raw.description === "string" && raw.description.trim()
+          ? raw.description.trim()
+          : `${name} prepared fresh at Roasted.`;
+
+      const rawScoops = raw.scoops || raw.scoopPrices;
+      if (category === "Ice Cream" && rawScoops && typeof rawScoops === "object") {
+        const scoops = {};
+        const s1 = Number(rawScoops["1 Scoop"] ?? rawScoops[1]);
+        const s2 = Number(rawScoops["2 Scoops"] ?? rawScoops[2]);
+        const s3 = Number(rawScoops["3 Scoops"] ?? rawScoops[3]);
+        if (Number.isFinite(s1) && s1 >= 0) scoops["1 Scoop"] = s1;
+        if (Number.isFinite(s2) && s2 >= 0) scoops["2 Scoops"] = s2;
+        if (Number.isFinite(s3) && s3 >= 0) scoops["3 Scoops"] = s3;
+        if (Object.keys(scoops).length > 0) {
+          return {
+            id: String(raw.id || `ic-${number}`),
+            number,
+            category,
+            name,
+            description,
+            scoops
+          };
+        }
+      }
+
+      if (raw.sizes && typeof raw.sizes === "object") {
+        const sizes = {};
+        const shortMap = { Small: "S", Medium: "M", Large: "L" };
+        SIZE_LABELS.forEach((sz) => {
+          const sk = shortMap[sz];
+          const val = Number(
+            raw.sizes[sz] ??
+            raw.sizes[sz.toLowerCase()] ??
+            raw.sizes[sk] ??
+            raw.sizes[sk.toLowerCase()]
+          );
+          if (Number.isFinite(val) && val >= 0) {
+            sizes[sz] = val;
+          }
+        });
+        if (Object.keys(sizes).length > 0) {
+          return {
+            id: String(raw.id || `item-${category.slice(0, 2).toLowerCase()}-${number}`),
+            number,
+            category,
+            name,
+            description,
+            sizes
+          };
+        }
+      }
+
+      const price = Number(raw.price);
+      if (!Number.isFinite(price) || price < 0) return null;
+
+      return {
+        id: String(raw.id || `item-${category.slice(0, 2).toLowerCase()}-${number}`),
+        number,
+        category,
+        name,
+        description,
+        price
+      };
+    }
+
+    function cloneDefaultItems() {
+      return DEFAULT_ITEMS.map((it) => ({
+        ...it,
+        sizes: it.sizes ? { ...it.sizes } : undefined,
+        scoops: it.scoops ? { ...it.scoops } : undefined
+      }));
+    }
+
+    function saveCatalogStorage(items) {
+      try {
+        const json = JSON.stringify(items);
+        localStorage.setItem(STORAGE.menu, json);
+        localStorage.setItem("nile_roast_menu_v1", json);
+      } catch (_) {}
+    }
+
+    function loadCatalogStorage() {
+      try {
+        const primary = localStorage.getItem(STORAGE.menu);
+        if (primary) {
+          const parsed = JSON.parse(primary);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const clean = parsed.map(normalizeItem).filter(Boolean);
+            if (clean.length > 0) return clean;
+          }
+        }
+      } catch (_) {}
+
+      for (const k of STORAGE.legacyMenus) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              const clean = parsed.map(normalizeItem).filter(Boolean);
+              if (clean.length > 0) {
+                saveCatalogStorage(clean);
+                return clean;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      const fresh = cloneDefaultItems();
+      saveCatalogStorage(fresh);
+      return fresh;
+    }
+
+    function stampSavedTime() {
+      const t = new Date();
+      const label = `Saved ${t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      const el = document.getElementById("save-status-badge");
+      if (el) el.textContent = label;
+    }
+
+    function saveCatalogAndSync() {
+      saveCatalogStorage(catalog);
+      stampSavedTime();
+      postSync("menu_updated", { menu: catalog });
+      renderTerminal();
+      showToast("Menu saved and synced.");
+    }
+
+    function resetDefaultCatalog() {
+      catalog = cloneDefaultItems();
+      saveCatalogStorage(catalog);
+      stampSavedTime();
+      postSync("menu_updated", { menu: catalog });
+      renderTerminal();
+      showToast("Reset to Default Menu (all 109 items restored).");
+    }
+
+    // Browse Categories Toggle (Collapsed by default) & Category Chips
+    function toggleBrowseCategories() {
+      catalogExpanded = !catalogExpanded;
+      const section = document.getElementById("catalog-browser-section");
+      const btn = document.getElementById("browse-categories-btn");
+      if (section) section.classList.toggle("hidden", !catalogExpanded);
+      if (btn) {
+        btn.textContent = catalogExpanded ? "Hide Categories" : "Browse Categories";
+        btn.setAttribute("aria-expanded", String(catalogExpanded));
+      }
+      if (catalogExpanded) {
+        renderBrowserCategoryButtons();
+        renderBrowserChips();
+      }
+    }
+
+    function chooseBrowserCategory(cat) {
+      activeBrowserCat = cat;
+      renderBrowserCategoryButtons();
+      renderBrowserChips();
+    }
+
+    function clearBrowserSearch() {
+      const inp = document.getElementById("browser-search-input");
+      if (inp) {
+        inp.value = "";
+        inp.focus();
+      }
+      renderBrowserChips();
+    }
+
+    function renderBrowserCategoryButtons() {
+      const wrap = document.getElementById("browser-category-buttons");
+      if (!wrap) return;
+
+      const catBtns = ORDERED_CATEGORIES.map((cat) => {
+        const count = catalog.filter((i) => i.category === cat).length;
+        const selected = activeBrowserCat === cat;
+        return `
+          <button
+            type="button"
+            onclick="chooseBrowserCategory('${esc(cat)}')"
+            class="px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-between gap-2 ${
+              selected
+                ? "bg-gold text-espresso-void border-gold font-bold"
+                : "bg-espresso-void text-cream border-cream-muted/20 hover:border-gold/55"
+            }"
+          >
+            <span class="truncate">${esc(cat)}</span>
+            <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
+              selected ? "bg-espresso-void/20 text-espresso-void" : "bg-espresso-surface text-gold"
+            }">${count}</span>
+          </button>
+        `;
+      });
+
+      const allSelected = activeBrowserCat === "ALL";
+      const showAllBtn = `
+        <button
+          type="button"
+          onclick="chooseBrowserCategory('ALL')"
+          class="px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-between gap-2 ${
+            allSelected
+              ? "bg-gold text-espresso-void border-gold font-bold"
+              : "bg-espresso-elevated text-gold border-gold/45 hover:bg-espresso-void"
+          }"
+        >
+          <span>Show All Items</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
+            allSelected ? "bg-espresso-void/20 text-espresso-void" : "bg-espresso-void text-gold"
+          }">${catalog.length}</span>
+        </button>
+      `;
+
+      wrap.innerHTML = [...catBtns, showAllBtn].join("");
+    }
+
+    function renderBrowserChips() {
+      const box = document.getElementById("browser-chips-container");
+      const titleEl = document.getElementById("browser-active-title");
+      const countEl = document.getElementById("browser-active-count");
+      const grid = document.getElementById("browser-chips-grid");
+      const q = (document.getElementById("browser-search-input")?.value || "").trim().toLowerCase();
+
+      if (!box || !grid) return;
+      if (!activeBrowserCat) {
+        box.classList.add("hidden");
+        return;
+      }
+
+      box.classList.remove("hidden");
+      if (titleEl) {
+        titleEl.textContent = activeBrowserCat === "ALL" ? "All Catalog Items" : activeBrowserCat;
+      }
+
+      const list = catalog
+        .filter((item) => {
+          if (activeBrowserCat !== "ALL" && item.category !== activeBrowserCat) return false;
+          if (!q) return true;
+          const cleanNum = q.replace(/^#/, "");
+          return (
+            String(item.name).toLowerCase().includes(q) ||
+            String(item.description || "").toLowerCase().includes(q) ||
+            String(item.number) === cleanNum ||
+            `#${item.number}`.includes(q)
+          );
+        })
+        .sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+
+      if (countEl) {
+        countEl.textContent = `${list.length} ${list.length === 1 ? "Item" : "Items"}`;
+      }
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-cream-muted/20 p-5 text-center text-xs text-cream-muted">No items match this filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list
+        .map((item) => {
+          const priceTxt = getChipSummaryPrice(item);
+          return `
+            <button
+              type="button"
+              onclick="openDetailModal('${esc(item.id)}')"
+              class="rounded-xl bg-espresso-surface hover:bg-espresso-elevated border border-cream-muted/20 hover:border-gold px-3 py-2 text-left transition cursor-pointer flex items-center justify-between gap-2"
+            >
+              <div class="min-w-0">
+                <div class="font-mono text-[10px] text-gold font-bold">#${item.number} • ${esc(item.category)}</div>
+                <div class="text-xs font-semibold text-cream truncate">${esc(item.name)}</div>
+              </div>
+              <span class="font-mono text-[11px] font-bold text-gold shrink-0">${esc(priceTxt)}</span>
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    // Inline Add / Edit Item Panel
+    function syncEditorPricingMode() {
+      const cat = document.getElementById("editor-item-category")?.value || "Hot Drinks";
+      const sizesSec = document.getElementById("editor-sizes-section");
+      const scoopsSec = document.getElementById("editor-scoops-section");
+      const fixedSec = document.getElementById("editor-fixed-section");
+
+      if (cat === "Ice Cream") {
+        sizesSec?.classList.add("hidden");
+        scoopsSec?.classList.remove("hidden");
+        fixedSec?.classList.add("hidden");
+      } else if (cat === "Additions") {
+        sizesSec?.classList.add("hidden");
+        scoopsSec?.classList.add("hidden");
+        fixedSec?.classList.remove("hidden");
+      } else {
+        sizesSec?.classList.remove("hidden");
+        scoopsSec?.classList.add("hidden");
+        fixedSec?.classList.remove("hidden");
+      }
+    }
+
+    function openItemEditor(itemId = null) {
+      if (!catalogExpanded) {
+        toggleBrowseCategories();
+      }
+      const panel = document.getElementById("inline-item-editor");
+      const heading = document.getElementById("inline-editor-heading");
+      const idInput = document.getElementById("editor-item-id");
+      const catInput = document.getElementById("editor-item-category");
+      const numInput = document.getElementById("editor-item-number");
+      const nameInput = document.getElementById("editor-item-name");
+      const descInput = document.getElementById("editor-item-description");
+      const szS = document.getElementById("editor-size-small");
+      const szM = document.getElementById("editor-size-medium");
+      const szL = document.getElementById("editor-size-large");
+      const sc1 = document.getElementById("editor-scoop-1");
+      const sc2 = document.getElementById("editor-scoop-2");
+      const sc3 = document.getElementById("editor-scoop-3");
+      const fixP = document.getElementById("editor-fixed-price");
+
+      if (szS) szS.value = "";
+      if (szM) szM.value = "";
+      if (szL) szL.value = "";
+      if (sc1) sc1.value = "";
+      if (sc2) sc2.value = "";
+      if (sc3) sc3.value = "";
+      if (fixP) fixP.value = "";
+
+      const found = itemId ? catalog.find((i) => i.id === itemId) : null;
+      if (found) {
+        if (heading) heading.textContent = `Edit Item — #${found.number} ${found.name}`;
+        if (idInput) idInput.value = found.id;
+        if (catInput) catInput.value = found.category;
+        if (numInput) numInput.value = String(found.number);
+        if (nameInput) nameInput.value = found.name;
+        if (descInput) descInput.value = found.description || "";
+
+        if (found.scoops) {
+          if (sc1 && found.scoops["1 Scoop"] !== undefined) sc1.value = String(found.scoops["1 Scoop"]);
+          if (sc2 && found.scoops["2 Scoops"] !== undefined) sc2.value = String(found.scoops["2 Scoops"]);
+          if (sc3 && found.scoops["3 Scoops"] !== undefined) sc3.value = String(found.scoops["3 Scoops"]);
+        } else if (found.sizes) {
+          if (szS && found.sizes.Small !== undefined) szS.value = String(found.sizes.Small);
+          if (szM && found.sizes.Medium !== undefined) szM.value = String(found.sizes.Medium);
+          if (szL && found.sizes.Large !== undefined) szL.value = String(found.sizes.Large);
+        } else if (found.price !== undefined) {
+          if (fixP) fixP.value = String(found.price);
+        }
+      } else {
+        const nextNum = catalog.reduce((m, i) => Math.max(m, Number(i.number) || 0), 0) + 1;
+        if (heading) heading.textContent = "+ Add Item";
+        if (idInput) idInput.value = "";
+        if (catInput) catInput.value = activeBrowserCat && activeBrowserCat !== "ALL" ? activeBrowserCat : "Hot Drinks";
+        if (numInput) numInput.value = String(nextNum);
+        if (nameInput) nameInput.value = "";
+        if (descInput) descInput.value = "";
+      }
+
+      syncEditorPricingMode();
+      if (panel) {
+        panel.classList.remove("hidden");
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function closeItemEditor() {
+      document.getElementById("inline-item-editor")?.classList.add("hidden");
+    }
+
+    function handleSaveCatalogItem(event) {
+      event.preventDefault();
+      const editId = (document.getElementById("editor-item-id")?.value || "").trim();
+      const category = normalizeCat(document.getElementById("editor-item-category")?.value) || "Hot Drinks";
+      const number = Math.max(1, Math.floor(Number(document.getElementById("editor-item-number")?.value) || 1));
+      const name = (document.getElementById("editor-item-name")?.value || "").trim();
+      const description =
+        (document.getElementById("editor-item-description")?.value || "").trim() ||
+        `${name} prepared fresh at Roasted.`;
+
+      if (!name) {
+        showToast("Please enter an item name.", true);
+        return;
+      }
+
+      const itemObj = {
+        id: editId || `item-${Date.now()}`,
+        number,
+        category,
+        name,
+        description
+      };
+
+      if (category === "Ice Cream") {
+        const scoops = {};
+        const v1 = Number(document.getElementById("editor-scoop-1")?.value);
+        const v2 = Number(document.getElementById("editor-scoop-2")?.value);
+        const v3 = Number(document.getElementById("editor-scoop-3")?.value);
+        if (document.getElementById("editor-scoop-1")?.value !== "" && Number.isFinite(v1) && v1 >= 0) scoops["1 Scoop"] = v1;
+        if (document.getElementById("editor-scoop-2")?.value !== "" && Number.isFinite(v2) && v2 >= 0) scoops["2 Scoops"] = v2;
+        if (document.getElementById("editor-scoop-3")?.value !== "" && Number.isFinite(v3) && v3 >= 0) scoops["3 Scoops"] = v3;
+        if (Object.keys(scoops).length === 0) {
+          showToast("Provide at least one scoop price in EGP.", true);
+          return;
+        }
+        itemObj.scoops = scoops;
+      } else {
+        const sizes = {};
+        const rS = document.getElementById("editor-size-small")?.value ?? "";
+        const rM = document.getElementById("editor-size-medium")?.value ?? "";
+        const rL = document.getElementById("editor-size-large")?.value ?? "";
+        const rF = document.getElementById("editor-fixed-price")?.value ?? "";
+
+        if (rS !== "" && Number.isFinite(Number(rS)) && Number(rS) >= 0) sizes.Small = Number(rS);
+        if (rM !== "" && Number.isFinite(Number(rM)) && Number(rM) >= 0) sizes.Medium = Number(rM);
+        if (rL !== "" && Number.isFinite(Number(rL)) && Number(rL) >= 0) sizes.Large = Number(rL);
+
+        if (Object.keys(sizes).length > 0) {
+          itemObj.sizes = sizes;
+        } else if (rF !== "" && Number.isFinite(Number(rF)) && Number(rF) >= 0) {
+          itemObj.price = Number(rF);
+        } else {
+          showToast("Provide at least one size price or fixed price in EGP.", true);
+          return;
+        }
+      }
+
+      if (editId && catalog.some((i) => i.id === editId)) {
+        catalog = catalog.map((i) => (i.id === editId ? itemObj : i));
+        showToast(`Updated "${name}".`);
+      } else {
+        catalog.push(itemObj);
+        showToast(`Added "${name}" to ${category}.`);
+      }
+
+      activeBrowserCat = category;
+      saveCatalogStorage(catalog);
+      stampSavedTime();
+      postSync("menu_updated", { menu: catalog });
+      closeItemEditor();
+      renderTerminal();
+    }
+
+    function removeCatalogItem(itemId) {
+      const target = catalog.find((i) => i.id === itemId);
+      catalog = catalog.filter((i) => i.id !== itemId);
+      saveCatalogStorage(catalog);
+      stampSavedTime();
+      postSync("menu_updated", { menu: catalog });
+      closeItemDetailModal();
+      renderTerminal();
+      if (target) showToast(`Deleted "${target.name}".`);
+    }
+
+    // Item Detail Modal
+    function openDetailModal(itemId) {
+      const item = catalog.find((i) => i.id === itemId);
+      if (!item) return;
+
+      detailItemId = item.id;
+      const opts = getOptionsForItem(item);
+      detailOptionLabel = opts.length > 0 ? opts[0].label : null;
+
+      const noteEl = document.getElementById("detail-custom-note");
+      if (noteEl) noteEl.value = "";
+
+      renderDetailModal();
+      document.getElementById("item-detail-modal")?.classList.remove("hidden");
+    }
+
+    function chooseDetailOption(lbl) {
+      detailOptionLabel = lbl;
+      renderDetailModal();
+    }
+
+    function renderDetailModal() {
+      const item = catalog.find((i) => i.id === detailItemId);
+      if (!item) return;
+
+      document.getElementById("detail-item-number").textContent = `#${item.number}`;
+      document.getElementById("detail-item-category").textContent = item.category;
+      document.getElementById("detail-item-name").textContent = item.name;
+      document.getElementById("detail-item-desc").textContent = item.description || `${item.name} prepared fresh at Roasted.`;
+
+      const optBox = document.getElementById("detail-option-selector");
+      const opts = getOptionsForItem(item);
+      if (optBox) {
+        if (opts.length > 0) {
+          const title = item.scoops
+            ? "Select Scoops"
+            : (opts.length === 1 && opts[0].label === "Fixed" ? "Price Tier" : "Select Size");
+
+          optBox.innerHTML = `
+            <span class="font-mono text-[11px] uppercase tracking-wider text-cream-muted">${title}</span>
+            <div class="grid grid-cols-${Math.min(3, opts.length)} gap-2">
+              ${opts
+                .map((o) => {
+                  const active = detailOptionLabel === o.label;
+                  return `
+                    <button
+                      type="button"
+                      onclick="chooseDetailOption('${esc(o.label)}')"
+                      class="px-3 py-2 rounded-xl font-mono text-xs border transition cursor-pointer flex flex-col items-center gap-0.5 ${
+                        active
+                          ? "bg-gold text-espresso-void border-gold font-bold"
+                          : "bg-espresso-void text-cream border-cream-muted/20 hover:border-gold/60"
+                      }"
+                    >
+                      <span>${esc(o.label)}</span>
+                      <span class="${active ? "text-espresso-void/90" : "text-gold"}">${fmtShortEgp(o.price)}</span>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+          `;
+        } else {
+          optBox.innerHTML = "";
+        }
+      }
+
+      const price = getOptionPrice(item, detailOptionLabel);
+      document.getElementById("detail-selected-price").textContent = fmtEgp(price);
+
+      document.getElementById("detail-delete-btn").onclick = () => removeCatalogItem(item.id);
+      document.getElementById("detail-edit-btn").onclick = () => {
+        const idCopy = item.id;
+        closeItemDetailModal();
+        openItemEditor(idCopy);
+      };
+      document.getElementById("detail-walkin-btn").onclick = () => {
+        const idCopy = item.id;
+        const optCopy = detailOptionLabel;
+        const noteCopy = (document.getElementById("detail-custom-note")?.value || "").trim();
+        closeItemDetailModal();
+        addCatalogItemToWalkIn(idCopy, optCopy, noteCopy);
+      };
+    }
+
+    function closeItemDetailModal() {
+      detailItemId = null;
+      detailOptionLabel = null;
+      document.getElementById("item-detail-modal")?.classList.add("hidden");
+    }
+
+    // Discounts Modal & Persistence
+    function saveDiscountsStorage(list) {
+      try {
+        const json = JSON.stringify(list);
+        localStorage.setItem(STORAGE.discounts, json);
+        localStorage.setItem("nile_roast_discounts_v1", json);
+      } catch (_) {}
+    }
+
+    function loadDiscountsStorage() {
+      try {
+        let raw = localStorage.getItem(STORAGE.discounts);
+        if (!raw) {
+          for (const k of STORAGE.legacyDiscounts) {
+            const found = localStorage.getItem(k);
+            if (found) {
+              raw = found;
+              saveDiscountsStorage(JSON.parse(found));
+              break;
+            }
+          }
+        }
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function openDiscountsModal() {
+      renderDiscountsList();
+      document.getElementById("discounts-modal")?.classList.remove("hidden");
+    }
+
+    function closeDiscountsModal() {
+      document.getElementById("discounts-modal")?.classList.add("hidden");
+    }
+
+    function handleSaveDiscountCode(event) {
+      event.preventDefault();
+      const code = (document.getElementById("discount-code-field")?.value || "").trim().toUpperCase();
+      const type = document.getElementById("discount-type-field")?.value === "fixed" ? "fixed" : "percent";
+      const value = Number(document.getElementById("discount-value-field")?.value);
+
+      if (!code || !Number.isFinite(value) || value <= 0) {
+        showToast("Enter a valid code and positive value.", true);
+        return;
+      }
+      if (type === "percent" && value > 100) {
+        showToast("Percentage discount cannot exceed 100%.", true);
+        return;
+      }
+
+      const entry = { code, type, value, active: true };
+      const idx = discounts.findIndex((d) => String(d.code).toUpperCase() === code);
+      if (idx !== -1) {
+        discounts[idx] = entry;
+      } else {
+        discounts.unshift(entry);
+      }
+
+      saveDiscountsStorage(discounts);
+      postSync("discounts_updated", { discounts });
+      document.getElementById("discount-code-field").value = "";
+      document.getElementById("discount-value-field").value = "";
+      renderDiscountsList();
+      showToast(`Saved discount code ${code}.`);
+    }
+
+    function toggleDiscountActive(code) {
+      discounts = discounts.map((d) =>
+        String(d.code).toUpperCase() === String(code).toUpperCase()
+          ? { ...d, active: d.active === false ? true : false }
+          : d
+      );
+      saveDiscountsStorage(discounts);
+      postSync("discounts_updated", { discounts });
+      renderDiscountsList();
+    }
+
+    function deleteDiscountRecord(code) {
+      discounts = discounts.filter((d) => String(d.code).toUpperCase() !== String(code).toUpperCase());
+      saveDiscountsStorage(discounts);
+      postSync("discounts_updated", { discounts });
+      renderDiscountsList();
+      showToast(`Deleted code ${code}.`);
+    }
+
+    function renderDiscountsList() {
+      const wrap = document.getElementById("discounts-list-container");
+      if (!wrap) return;
+
+      if (discounts.length === 0) {
+        wrap.innerHTML = `<div class="rounded-xl bg-espresso-void border border-dashed border-cream-muted/20 p-4 text-center text-xs text-cream-muted">No discount codes saved yet.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = discounts
+        .map((d) => {
+          const active = d.active !== false;
+          const label = d.type === "fixed" ? `${fmtEgp(d.value)} off` : `${d.value}% off`;
+          return `
+            <div class="rounded-xl bg-espresso-void border border-cream-muted/20 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <span class="font-mono font-bold text-gold">${esc(d.code)}</span>
+                <span class="font-mono text-cream-muted ml-2">${esc(label)}</span>
+                <span class="ml-2 font-mono text-[10px] ${active ? "text-emerald-300" : "text-cream-muted/60"}">[${active ? "Active" : "Inactive"}]</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleDiscountActive('${esc(d.code)}')" class="px-2 py-1 rounded bg-espresso-surface border border-cream-muted/20 text-[11px] cursor-pointer">${active ? "Disable" : "Enable"}</button>
+                <button type="button" onclick="deleteDiscountRecord('${esc(d.code)}')" class="px-2 py-1 rounded bg-red-950/80 border border-red-400/50 text-[11px] cursor-pointer">Delete</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    // Make Deals Modal & Persistence
+    function saveDealsStorage(list) {
+      try {
+        const json = JSON.stringify(list);
+        localStorage.setItem(STORAGE.deals, json);
+        localStorage.setItem("nile_roast_deals_v1", json);
+      } catch (_) {}
+    }
+
+    function loadDealsStorage() {
+      try {
+        let raw = localStorage.getItem(STORAGE.deals);
+        if (!raw) {
+          for (const k of STORAGE.legacyDeals) {
+            const found = localStorage.getItem(k);
+            if (found) {
+              raw = found;
+              saveDealsStorage(JSON.parse(found));
+              break;
+            }
+          }
+        }
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function firstOptionAndPrice(item) {
+      if (!item) return { optionLabel: null, price: 0 };
+      const opts = getOptionsForItem(item);
+      if (opts.length > 0) return { optionLabel: opts[0].label, price: Number(opts[0].price) || 0 };
+      return { optionLabel: null, price: Number(item.price) || 0 };
+    }
+
+    function summarizeDeal(deal) {
+      if (!deal) return "";
+      if (deal.type === "bundle_fixed") {
+        const a = catalog.find((i) => i.id === deal.itemAId);
+        const b = catalog.find((i) => i.id === deal.itemBId);
+        const names = [a?.name, b?.name].filter(Boolean).join(" + ") || "Bundle";
+        return `${names} for ${fmtEgp(deal.bundlePrice)}`;
+      }
+      if (deal.type === "item_percent") {
+        const target = catalog.find((i) => i.id === deal.targetItemId);
+        const scope = target ? target.name : (deal.targetCategory && deal.targetCategory !== "ALL" ? deal.targetCategory : "All Items");
+        return `${deal.discountValue}% off ${scope}`;
+      }
+      if (deal.type === "item_fixed") {
+        const target = catalog.find((i) => i.id === deal.targetItemId);
+        const scope = target ? target.name : (deal.targetCategory && deal.targetCategory !== "ALL" ? deal.targetCategory : "All Items");
+        return `${fmtEgp(deal.discountValue)} off ${scope}`;
+      }
+      if (deal.type === "bogo_multibuy") {
+        const it = catalog.find((i) => i.id === deal.buyItemId);
+        const buyQ = Math.max(1, Number(deal.buyQty) || 2);
+        const getQ = Math.max(1, Number(deal.getQty) || 1);
+        const fixedTxt = Number.isFinite(Number(deal.fixedPrice)) && deal.fixedPrice !== "" && deal.fixedPrice !== null
+          ? ` for ${fmtEgp(deal.fixedPrice)}`
+          : "";
+        return `Buy ${buyQ} ${it ? it.name : "Item"} + Get ${getQ}${fixedTxt}`;
+      }
+      return deal.title || "Deal";
+    }
+
+    function populateDealSelectors() {
+      const itemOpts = catalog
+        .map((i) => `<option value="${esc(i.id)}">#${i.number} — ${esc(i.name)} (${esc(i.category)})</option>`)
+        .join("");
+
+      const pSel = document.getElementById("deal-item-primary");
+      const sSel = document.getElementById("deal-item-secondary");
+      const mSel = document.getElementById("deal-multibuy-item-field");
+      const cSel = document.getElementById("deal-category-field");
+
+      if (pSel) pSel.innerHTML = itemOpts;
+      if (sSel) sSel.innerHTML = `<option value="">None (Single Item)</option>${itemOpts}`;
+      if (mSel) mSel.innerHTML = itemOpts;
+      if (cSel) {
+        cSel.innerHTML = `<option value="ALL">All Categories</option>` +
+          ORDERED_CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      }
+
+      populateDealScopeItems();
+    }
+
+    function populateDealScopeItems() {
+      const catVal = document.getElementById("deal-category-field")?.value || "ALL";
+      const scopeSel = document.getElementById("deal-scope-item-field");
+      if (!scopeSel) return;
+
+      const items = catVal === "ALL" ? catalog : catalog.filter((i) => i.category === catVal);
+      scopeSel.innerHTML = `<option value="">Entire Selected Category</option>` +
+        items.map((i) => `<option value="${esc(i.id)}">#${i.number} — ${esc(i.name)}</option>`).join("");
+    }
+
+    function syncDealKindFields() {
+      const kind = document.getElementById("deal-kind-field")?.value || "bundle_fixed";
+      document.getElementById("deal-kind-bundle")?.classList.toggle("hidden", kind !== "bundle_fixed");
+      document.getElementById("deal-kind-discount")?.classList.toggle("hidden", kind !== "item_percent" && kind !== "item_fixed");
+      document.getElementById("deal-kind-multibuy")?.classList.toggle("hidden", kind !== "bogo_multibuy");
+
+      const lbl = document.getElementById("deal-amount-label");
+      if (lbl) lbl.textContent = kind === "item_percent" ? "Discount (%)" : "Discount (EGP)";
+    }
+
+    function resetDealEditor() {
+      document.getElementById("deal-record-id").value = "";
+      document.getElementById("deal-editor-label").textContent = "Create Deal";
+      document.getElementById("deal-name-field").value = "";
+      document.getElementById("deal-kind-field").value = "bundle_fixed";
+      document.getElementById("deal-bundle-price-field").value = "";
+      document.getElementById("deal-amount-field").value = "";
+      document.getElementById("deal-buy-qty-field").value = "2";
+      document.getElementById("deal-get-qty-field").value = "1";
+      document.getElementById("deal-multibuy-price-field").value = "";
+      document.getElementById("deal-note-field").value = "";
+
+      populateDealSelectors();
+      syncDealKindFields();
+    }
+
+    function openDealsModal() {
+      resetDealEditor();
+      renderDealsList();
+      document.getElementById("deals-modal")?.classList.remove("hidden");
+    }
+
+    function closeDealsModal() {
+      document.getElementById("deals-modal")?.classList.add("hidden");
+    }
+
+    function editDealRecord(dealId) {
+      const deal = deals.find((d) => d.id === dealId);
+      if (!deal) return;
+
+      resetDealEditor();
+      document.getElementById("deal-record-id").value = deal.id;
+      document.getElementById("deal-editor-label").textContent = `Edit Deal — ${deal.title}`;
+      document.getElementById("deal-name-field").value = deal.title || "";
+      document.getElementById("deal-kind-field").value = deal.type || "bundle_fixed";
+      document.getElementById("deal-note-field").value = deal.note || "";
+      syncDealKindFields();
+
+      if (deal.type === "bundle_fixed") {
+        if (deal.itemAId) document.getElementById("deal-item-primary").value = deal.itemAId;
+        if (deal.itemBId) document.getElementById("deal-item-secondary").value = deal.itemBId;
+        document.getElementById("deal-bundle-price-field").value = deal.bundlePrice ?? "";
+      } else if (deal.type === "item_percent" || deal.type === "item_fixed") {
+        document.getElementById("deal-category-field").value = deal.targetCategory || "ALL";
+        populateDealScopeItems();
+        if (deal.targetItemId) document.getElementById("deal-scope-item-field").value = deal.targetItemId;
+        document.getElementById("deal-amount-field").value = deal.discountValue ?? "";
+      } else if (deal.type === "bogo_multibuy") {
+        if (deal.buyItemId) document.getElementById("deal-multibuy-item-field").value = deal.buyItemId;
+        document.getElementById("deal-buy-qty-field").value = deal.buyQty ?? 2;
+        document.getElementById("deal-get-qty-field").value = deal.getQty ?? 1;
+        document.getElementById("deal-multibuy-price-field").value =
+          deal.fixedPrice !== null && deal.fixedPrice !== undefined && deal.fixedPrice !== "" ? deal.fixedPrice : "";
+      }
+    }
+
+    function handleSaveDealRecord(event) {
+      event.preventDefault();
+      const editId = (document.getElementById("deal-record-id")?.value || "").trim();
+      const title = (document.getElementById("deal-name-field")?.value || "").trim();
+      const type = document.getElementById("deal-kind-field")?.value || "bundle_fixed";
+      const note = (document.getElementById("deal-note-field")?.value || "").trim();
+
+      if (!title) {
+        showToast("Please enter a deal title.", true);
+        return;
+      }
+
+      const prevDeal = editId ? deals.find((d) => d.id === editId) : null;
+      const rec = {
+        id: editId || `DEAL-${String(Date.now()).slice(-5)}`,
+        title,
+        type,
+        note,
+        active: prevDeal ? prevDeal.active !== false : true
+      };
+
+      if (type === "bundle_fixed") {
+        const itemAId = document.getElementById("deal-item-primary")?.value || "";
+        const itemBId = document.getElementById("deal-item-secondary")?.value || "";
+        const bundlePrice = Number(document.getElementById("deal-bundle-price-field")?.value);
+        if (!itemAId || !Number.isFinite(bundlePrice) || bundlePrice < 0) {
+          showToast("Choose a primary item and valid fixed EGP price.", true);
+          return;
+        }
+        rec.itemAId = itemAId;
+        rec.itemBId = itemBId;
+        rec.bundlePrice = bundlePrice;
+      } else if (type === "item_percent" || type === "item_fixed") {
+        const targetCategory = document.getElementById("deal-category-field")?.value || "ALL";
+        const targetItemId = document.getElementById("deal-scope-item-field")?.value || "";
+        const discountValue = Number(document.getElementById("deal-amount-field")?.value);
+        if (!Number.isFinite(discountValue) || discountValue <= 0) {
+          showToast("Enter a positive discount value.", true);
+          return;
+        }
+        if (type === "item_percent" && discountValue > 100) {
+          showToast("Percentage discount cannot exceed 100%.", true);
+          return;
+        }
+        rec.targetCategory = targetCategory;
+        rec.targetItemId = targetItemId;
+        rec.discountValue = discountValue;
+      } else if (type === "bogo_multibuy") {
+        const buyItemId = document.getElementById("deal-multibuy-item-field")?.value || "";
+        const buyQty = Math.max(1, Math.floor(Number(document.getElementById("deal-buy-qty-field")?.value) || 2));
+        const getQty = Math.max(1, Math.floor(Number(document.getElementById("deal-get-qty-field")?.value) || 1));
+        const fixedRaw = (document.getElementById("deal-multibuy-price-field")?.value || "").trim();
+        const fixedPrice = fixedRaw !== "" ? Number(fixedRaw) : null;
+
+        if (!buyItemId) {
+          showToast("Select an item for the multi-buy deal.", true);
+          return;
+        }
+        if (fixedPrice !== null && (!Number.isFinite(fixedPrice) || fixedPrice < 0)) {
+          showToast("Enter a valid fixed EGP price or leave Auto blank.", true);
+          return;
+        }
+        rec.buyItemId = buyItemId;
+        rec.buyQty = buyQty;
+        rec.getQty = getQty;
+        rec.fixedPrice = fixedPrice;
+      }
+
+      if (editId && prevDeal) {
+        deals = deals.map((d) => (d.id === editId ? rec : d));
+      } else {
+        deals.unshift(rec);
+      }
+
+      saveDealsStorage(deals);
+      postSync("deals_updated", { deals });
+      resetDealEditor();
+      renderDealsList();
+      syncWalkInDealDropdown();
+      showToast(`Saved deal "${title}".`);
+    }
+
+    function toggleDealStatus(dealId) {
+      deals = deals.map((d) => (d.id === dealId ? { ...d, active: d.active === false ? true : false } : d));
+      saveDealsStorage(deals);
+      postSync("deals_updated", { deals });
+      renderDealsList();
+      syncWalkInDealDropdown();
+    }
+
+    function deleteDealRecord(dealId) {
+      const target = deals.find((d) => d.id === dealId);
+      deals = deals.filter((d) => d.id !== dealId);
+      saveDealsStorage(deals);
+      postSync("deals_updated", { deals });
+      renderDealsList();
+      syncWalkInDealDropdown();
+      if (target) showToast(`Deleted deal "${target.title}".`);
+    }
+
+    function renderDealsList() {
+      const wrap = document.getElementById("deals-list-container");
+      const badge = document.getElementById("deals-total-badge");
+      if (badge) badge.textContent = `${deals.length} ${deals.length === 1 ? "Deal" : "Deals"}`;
+      if (!wrap) return;
+
+      if (deals.length === 0) {
+        wrap.innerHTML = `<div class="rounded-xl bg-espresso-void border border-dashed border-cream-muted/20 p-5 text-center text-xs text-cream-muted">No deals created yet.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = deals
+        .map((deal) => {
+          const active = deal.active !== false;
+          const summary = summarizeDeal(deal);
+          const noteHtml = deal.note ? `<div class="text-[11px] text-cream-muted/80 mt-0.5">${esc(deal.note)}</div>` : "";
+          return `
+            <div class="rounded-xl bg-espresso-void border border-cream-muted/20 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-serif text-sm font-bold text-cream">${esc(deal.title)}</span>
+                  <span class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    active
+                      ? "bg-emerald-950/80 text-emerald-300 border border-emerald-400/40"
+                      : "bg-espresso-surface text-cream-muted border border-cream-muted/20"
+                  }">${active ? "Active" : "Inactive"}</span>
+                </div>
+                <div class="font-mono text-xs text-gold mt-1">${esc(summary)}</div>
+                ${noteHtml}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button type="button" onclick="editDealRecord('${esc(deal.id)}')" class="px-2.5 py-1 rounded-lg bg-espresso-surface border border-cream-muted/20 hover:border-gold text-[11px] font-semibold text-cream cursor-pointer">Edit</button>
+                <button type="button" onclick="toggleDealStatus('${esc(deal.id)}')" class="px-2.5 py-1 rounded-lg bg-espresso-surface border border-cream-muted/20 hover:border-gold text-[11px] font-semibold text-cream cursor-pointer">${active ? "Disable" : "Enable"}</button>
+                <button type="button" onclick="deleteDealRecord('${esc(deal.id)}')" class="px-2.5 py-1 rounded-lg bg-red-950/80 border border-red-400/50 text-[11px] font-semibold text-cream cursor-pointer">Delete</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    // Walk-In Order Builder
+    function syncWalkInItemDropdown() {
+      const sel = document.getElementById("walkin-item-picker");
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = catalog
+        .map((i) => `<option value="${esc(i.id)}">#${i.number} — ${esc(i.name)} (${esc(i.category)})</option>`)
+        .join("");
+      if (prev && catalog.some((i) => i.id === prev)) sel.value = prev;
+      syncWalkInOptionDropdown();
+    }
+
+    function syncWalkInOptionDropdown() {
+      const itemId = document.getElementById("walkin-item-picker")?.value;
+      const optSel = document.getElementById("walkin-option-picker");
+      const item = catalog.find((i) => i.id === itemId);
+      if (!optSel) return;
+
+      const opts = getOptionsForItem(item);
+      if (opts.length > 0) {
+        optSel.disabled = false;
+        optSel.innerHTML = opts
+          .map((o) => `<option value="${esc(o.label)}">${esc(o.label)} (${fmtShortEgp(o.price)})</option>`)
+          .join("");
+      } else {
+        optSel.disabled = true;
+        const p = item ? Number(item.price) || 0 : 0;
+        optSel.innerHTML = `<option value="Fixed">Fixed (${fmtShortEgp(p)})</option>`;
+      }
+    }
+
+    function syncWalkInDealDropdown() {
+      const sel = document.getElementById("walkin-deal-picker");
+      if (!sel) return;
+      const active = deals.filter((d) => d.active !== false);
+      if (active.length === 0) {
+        sel.innerHTML = `<option value="">No active deals</option>`;
+        sel.disabled = true;
+      } else {
+        sel.disabled = false;
+        sel.innerHTML = active
+          .map((d) => `<option value="${esc(d.id)}">${esc(d.title)} — ${esc(summarizeDeal(d))}</option>`)
+          .join("");
+      }
+    }
+
+    function pushWalkInLine(line) {
+      const existing = walkInLines.find((l) => l.key === line.key);
+      if (existing) {
+        existing.qty += line.qty || 1;
+        existing.price = line.price;
+      } else {
+        walkInLines.push({ ...line, qty: line.qty || 1 });
+      }
+    }
+
+    function addCatalogItemToWalkIn(itemId, optionLbl = null, noteTxt = "") {
+      const item = catalog.find((i) => i.id === itemId);
+      if (!item) return;
+      const opts = getOptionsForItem(item);
+      const chosen = optionLbl && opts.some((o) => o.label === optionLbl)
+        ? optionLbl
+        : (opts.length > 0 ? opts[0].label : "Fixed");
+      const price = getOptionPrice(item, chosen);
+      const cleanNote = String(noteTxt || "").trim();
+      const key = cleanNote
+        ? `${item.id}__${chosen}__${cleanNote.toLowerCase()}`
+        : `${item.id}__${chosen}`;
+
+      pushWalkInLine({
+        key,
+        itemId: item.id,
+        number: item.number,
+        name: item.name,
+        category: item.category,
+        optionLabel: chosen,
+        note: cleanNote,
+        price,
+        qty: 1
+      });
+
+      if (!walkInExpanded) toggleWalkInPanel();
+      if (walkInDiscount) applyDiscountToWalkInTicket(walkInDiscount.code, false);
+      renderWalkInBuilder();
+      showToast(`Added ${item.name} (${chosen}) to walk-in ticket.`);
+    }
+
+    function addWalkInItemFromPicker() {
+      const itemId = document.getElementById("walkin-item-picker")?.value;
+      const item = catalog.find((i) => i.id === itemId);
+      if (!item) return;
+
+      const opts = getOptionsForItem(item);
+      const optLbl = opts.length > 0
+        ? (document.getElementById("walkin-option-picker")?.value || opts[0].label)
+        : "Fixed";
+      const price = getOptionPrice(item, optLbl);
+
+      pushWalkInLine({
+        key: `${item.id}__${optLbl}`,
+        itemId: item.id,
+        number: item.number,
+        name: item.name,
+        category: item.category,
+        optionLabel: optLbl,
+        note: "",
+        price,
+        qty: 1
+      });
+
+      if (walkInDiscount) applyDiscountToWalkInTicket(walkInDiscount.code, false);
+      renderWalkInBuilder();
+    }
+
+    function applyDealToWalkInTicket() {
+      const dealId = document.getElementById("walkin-deal-picker")?.value;
+      const deal = deals.find((d) => d.id === dealId && d.active !== false);
+      if (!deal) {
+        showToast("Select an active deal first.", true);
+        return;
+      }
+
+      if (deal.type === "bundle_fixed") {
+        const a = catalog.find((i) => i.id === deal.itemAId);
+        if (!a) {
+          showToast("Bundle item not found.", true);
+          return;
+        }
+        const b = deal.itemBId ? catalog.find((i) => i.id === deal.itemBId) : null;
+        const optA = firstOptionAndPrice(a);
+        const optB = b ? firstOptionAndPrice(b) : null;
+        const natural = optA.price + (optB ? optB.price : 0);
+        const bPrice = Number(deal.bundlePrice) || 0;
+
+        if (b) {
+          const pA = natural > 0 ? bPrice * (optA.price / natural) : bPrice / 2;
+          const pB = natural > 0 ? bPrice * (optB.price / natural) : bPrice / 2;
+          pushWalkInLine({
+            key: `${deal.id}-a-${Date.now()}`,
+            itemId: a.id,
+            number: a.number,
+            name: `${a.name} (${deal.title})`,
+            category: a.category,
+            optionLabel: optA.optionLabel || "Fixed",
+            note: "",
+            price: Number(pA.toFixed(2)),
+            qty: 1
+          });
+          pushWalkInLine({
+            key: `${deal.id}-b-${Date.now() + 1}`,
+            itemId: b.id,
+            number: b.number,
+            name: `${b.name} (${deal.title})`,
+            category: b.category,
+            optionLabel: optB.optionLabel || "Fixed",
+            note: "",
+            price: Number(pB.toFixed(2)),
+            qty: 1
+          });
+        } else {
+          pushWalkInLine({
+            key: `${deal.id}-${Date.now()}`,
+            itemId: a.id,
+            number: a.number,
+            name: `${a.name} (${deal.title})`,
+            category: a.category,
+            optionLabel: optA.optionLabel || "Fixed",
+            note: "",
+            price: bPrice,
+            qty: 1
+          });
+        }
+      } else if (deal.type === "item_percent" || deal.type === "item_fixed") {
+        const matched = walkInLines.filter((l) => {
+          if (deal.targetItemId && l.itemId === deal.targetItemId) return true;
+          if (!deal.targetItemId && deal.targetCategory && deal.targetCategory !== "ALL" && l.category === deal.targetCategory) return true;
+          if (!deal.targetItemId && (!deal.targetCategory || deal.targetCategory === "ALL")) return true;
+          return false;
+        });
+
+        if (matched.length > 0) {
+          matched.forEach((line) => {
+            if (deal.type === "item_percent") {
+              line.price = Number(Math.max(0, line.price - (line.price * (Number(deal.discountValue) || 0)) / 100).toFixed(2));
+            } else {
+              line.price = Number(Math.max(0, line.price - (Number(deal.discountValue) || 0)).toFixed(2));
+            }
+          });
+        } else {
+          let target = deal.targetItemId ? catalog.find((i) => i.id === deal.targetItemId) : null;
+          if (!target) {
+            target = deal.targetCategory && deal.targetCategory !== "ALL"
+              ? catalog.find((i) => i.category === deal.targetCategory)
+              : catalog[0];
+          }
+          if (!target) return;
+          const opt = firstOptionAndPrice(target);
+          const adj = deal.type === "item_percent"
+            ? Math.max(0, opt.price - (opt.price * (Number(deal.discountValue) || 0)) / 100)
+            : Math.max(0, opt.price - (Number(deal.discountValue) || 0));
+
+          pushWalkInLine({
+            key: `${deal.id}-${Date.now()}`,
+            itemId: target.id,
+            number: target.number,
+            name: `${target.name} (${deal.title})`,
+            category: target.category,
+            optionLabel: opt.optionLabel || "Fixed",
+            note: "",
+            price: Number(adj.toFixed(2)),
+            qty: 1
+          });
+        }
+      } else if (deal.type === "bogo_multibuy") {
+        const it = catalog.find((i) => i.id === deal.buyItemId);
+        if (!it) return;
+        const opt = firstOptionAndPrice(it);
+        const buyQ = Math.max(1, Number(deal.buyQty) || 2);
+        const getQ = Math.max(1, Number(deal.getQty) || 1);
+        const totalQty = buyQ + getQ;
+        const groupTotal = Number.isFinite(Number(deal.fixedPrice)) && deal.fixedPrice !== "" && deal.fixedPrice !== null
+          ? Number(deal.fixedPrice)
+          : opt.price * buyQ;
+        const unitEff = totalQty > 0 ? groupTotal / totalQty : opt.price;
+
+        pushWalkInLine({
+          key: `${deal.id}-${Date.now()}`,
+          itemId: it.id,
+          number: it.number,
+          name: `${it.name} (${deal.title})`,
+          category: it.category,
+          optionLabel: opt.optionLabel || "Fixed",
+          note: "",
+          price: Number(unitEff.toFixed(2)),
+          qty: totalQty
+        });
+      }
+
+      if (walkInDiscount) applyDiscountToWalkInTicket(walkInDiscount.code, false);
+      renderWalkInBuilder();
+      showToast(`Applied deal "${deal.title}".`);
+    }
+
+    function adjustWalkInQty(key, delta) {
+      const idx = walkInLines.findIndex((l) => l.key === key);
+      if (idx === -1) return;
+      const next = (Number(walkInLines[idx].qty) || 1) + delta;
+      if (next <= 0) {
+        walkInLines.splice(idx, 1);
+      } else {
+        walkInLines[idx].qty = next;
+      }
+      if (walkInDiscount) applyDiscountToWalkInTicket(walkInDiscount.code, false);
+      renderWalkInBuilder();
+    }
+
+    function clearWalkInTicket() {
+      walkInLines = [];
+      walkInDiscount = null;
+      document.getElementById("walkin-customer-input").value = "";
+      document.getElementById("walkin-service-type").value = "dine-in";
+      document.getElementById("walkin-discount-input").value = "";
+      const fb = document.getElementById("walkin-discount-feedback");
+      if (fb) {
+        fb.textContent = "";
+        fb.classList.add("hidden");
+      }
+      renderWalkInBuilder();
+    }
+
+    function calcWalkInTotals() {
+      const subtotal = walkInLines.reduce((sum, l) => sum + (Number(l.price) || 0) * (Number(l.qty) || 1), 0);
+      let discountAmount = 0;
+      if (walkInDiscount && subtotal > 0) {
+        if (walkInDiscount.type === "fixed") {
+          discountAmount = Math.min(subtotal, Math.max(0, Number(walkInDiscount.value) || 0));
+        } else {
+          const pct = Math.min(100, Math.max(0, Number(walkInDiscount.value) || 0));
+          discountAmount = (subtotal * pct) / 100;
+        }
+      }
+      const total = Math.max(0, subtotal - discountAmount);
+      return { subtotal, discountAmount, total };
+    }
+
+    function applyDiscountToWalkInTicket(overrideCode = null, notify = true) {
+      const rawCode = overrideCode !== null
+        ? overrideCode
+        : (document.getElementById("walkin-discount-input")?.value || "");
+      const code = String(rawCode).trim().toUpperCase();
+      const fb = document.getElementById("walkin-discount-feedback");
+
+      if (!code) {
+        walkInDiscount = null;
+        if (fb) fb.classList.add("hidden");
+        renderWalkInBuilder();
+        return;
+      }
+
+      const found = discounts.find(
+        (d) => d && String(d.code).trim().toUpperCase() === code && d.active !== false
+      );
+
+      if (found) {
+        walkInDiscount = {
+          code: String(found.code).trim().toUpperCase(),
+          type: found.type === "fixed" ? "fixed" : "percent",
+          value: Number(found.value) || 0
+        };
+        if (fb) {
+          fb.textContent = `Applied ${walkInDiscount.code} (${
+            walkInDiscount.type === "fixed"
+              ? `${fmtEgp(walkInDiscount.value)} off`
+              : `${walkInDiscount.value}% off`
+          })`;
+          fb.className = "font-mono text-xs text-emerald-300";
+        }
+        renderWalkInBuilder();
+        if (notify) showToast(`Discount ${walkInDiscount.code} applied.`);
+      } else {
+        walkInDiscount = null;
+        if (fb) {
+          fb.textContent = `Code "${code}" not found or inactive.`;
+          fb.className = "font-mono text-xs text-red-400";
+        }
+        renderWalkInBuilder();
+        if (notify) showToast(`Invalid discount code "${code}".`, true);
+      }
+    }
+
+    function renderWalkInBuilder() {
+      const listEl = document.getElementById("walkin-lines-container");
+      if (listEl) {
+        if (walkInLines.length === 0) {
+          listEl.innerHTML = `<div class="py-6 text-center text-xs text-cream-muted">No items on walk-in order yet.</div>`;
+        } else {
+          listEl.innerHTML = walkInLines
+            .map((l) => {
+              const optTxt = l.optionLabel && l.optionLabel !== "Fixed" ? ` [${esc(l.optionLabel)}]` : "";
+              const noteTxt = l.note ? ` (${esc(l.note)})` : "";
+              return `
+                <div class="flex items-center justify-between gap-2 pb-2 border-b border-cream-muted/10 last:border-b-0 last:pb-0 text-xs">
+                  <div class="min-w-0">
+                    <span class="font-mono font-bold text-gold">${l.qty}x</span>
+                    <span class="font-semibold text-cream">#${l.number} ${esc(l.name)}${optTxt}${noteTxt}</span>
+                    <span class="font-mono text-cream-muted ml-1">(${fmtEgp(l.price * l.qty)})</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="adjustWalkInQty('${esc(l.key)}', -1)" class="w-6 h-6 rounded bg-espresso-surface border border-cream-muted/20 font-mono text-xs font-bold cursor-pointer">-</button>
+                    <button type="button" onclick="adjustWalkInQty('${esc(l.key)}', 1)" class="w-6 h-6 rounded bg-espresso-surface border border-cream-muted/20 font-mono text-xs font-bold cursor-pointer">+</button>
+                    <button type="button" onclick="adjustWalkInQty('${esc(l.key)}', -${l.qty})" class="px-2 py-0.5 rounded bg-red-950/80 border border-red-400/50 text-[11px] text-cream cursor-pointer">Remove</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+        }
+      }
+
+      const { subtotal, discountAmount, total } = calcWalkInTotals();
+      const subEl = document.getElementById("walkin-subtotal-egp");
+      const discRow = document.getElementById("walkin-discount-summary-row");
+      const discLbl = document.getElementById("walkin-discount-summary-label");
+      const discVal = document.getElementById("walkin-discount-summary-val");
+      const totEl = document.getElementById("walkin-total-egp");
+
+      if (subEl) subEl.textContent = fmtEgp(subtotal);
+      if (discRow && discLbl && discVal) {
+        if (walkInDiscount && discountAmount > 0) {
+          discRow.classList.remove("hidden");
+          discLbl.textContent = `Discount (${walkInDiscount.code})`;
+          discVal.textContent = `-${fmtEgp(discountAmount)}`;
+        } else {
+          discRow.classList.add("hidden");
+        }
+      }
+      if (totEl) totEl.textContent = fmtEgp(total);
+    }
+
+    function submitWalkInOrder() {
+      if (walkInLines.length === 0) {
+        showToast("Add at least one item to submit a walk-in order.", true);
+        return;
+      }
+
+      const custLabel = (document.getElementById("walkin-customer-input")?.value || "").trim();
+      const serviceType = document.getElementById("walkin-service-type")?.value === "takeaway" ? "takeaway" : "dine-in";
+      const { subtotal, discountAmount, total } = calcWalkInTotals();
+
+      let tableNumber = "";
+      const tMatch = custLabel.match(/table\s*#?\s*([a-z0-9-]+)/i);
+      if (tMatch) tableNumber = `Table ${tMatch[1]}`;
+
+      const orderTicket = {
+        id: `WALK-${String(Date.now()).slice(-5)}`,
+        status: "new",
+        serviceType,
+        tableNumber,
+        notes: custLabel || "Walk-In Order",
+        discountCode: walkInDiscount ? walkInDiscount.code : "",
+        discountAmount,
+        subtotal,
+        total,
+        createdAt: new Date().toISOString(),
+        items: walkInLines.map((l) => ({
+          name: l.name,
+          number: l.number,
+          category: l.category,
+          optionLabel: l.optionLabel && l.optionLabel !== "Fixed" ? l.optionLabel : null,
+          note: l.note || "",
+          qty: l.qty,
+          price: l.price
+        }))
+      };
+
+      orders.unshift(orderTicket);
+      seenNewOrderIds.add(orderTicket.id);
+      saveOrdersStorage(orders);
+      postSync("orders_updated", { orders, newOrderId: orderTicket.id });
+
+      clearWalkInTicket();
+      renderOrderColumns();
+      renderMetricsBar();
+      playNewOrderChime();
+      showToast(`Walk-in order ${orderTicket.id} added to New.`);
+    }
+
+    // Order Queue Persistence & Ripped Paper Receipt Cards ('New', 'Preparing', 'Ready')
+    function normalizeOrderStage(raw) {
+      const s = String(raw || "new").toLowerCase();
+      if (s === "preparing" || s === "in-progress") return "preparing";
+      if (s === "completed" || s === "ready" || s === "done") return "completed";
+      return "new";
+    }
+
+    function saveOrdersStorage(list) {
+      try {
+        const json = JSON.stringify(list);
+        localStorage.setItem(STORAGE.orders, json);
+        localStorage.setItem("nile_roast_orders_v1", json);
+      } catch (_) {}
+    }
+
+    function loadOrdersStorage() {
+      try {
+        let raw = localStorage.getItem(STORAGE.orders);
+        if (!raw) {
+          for (const k of STORAGE.legacyOrders) {
+            const found = localStorage.getItem(k);
+            if (found) {
+              raw = found;
+              saveOrdersStorage(JSON.parse(found));
+              break;
+            }
+          }
+        }
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((o, idx) => ({
+          id: String(o.id || `ORD-${1000 + idx}`),
+          status: normalizeOrderStage(o.status),
+          serviceType: o.serviceType === "takeaway" ? "takeaway" : "dine-in",
+          tableNumber: String(o.tableNumber || ""),
+          notes: String(o.notes || ""),
+          discountCode: String(o.discountCode || ""),
+          discountAmount: Number(o.discountAmount) || 0,
+          subtotal: Number(o.subtotal) || 0,
+          total: Number(o.total) || 0,
+          createdAt: o.createdAt || new Date().toISOString(),
+          items: Array.isArray(o.items) ? o.items : []
+        }));
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function advanceOrderStage(orderId, targetStage) {
+      orders = orders.map((o) => (o.id === orderId ? { ...o, status: targetStage } : o));
+      saveOrdersStorage(orders);
+      postSync("orders_updated", { orders });
+      renderOrderColumns();
+      renderMetricsBar();
+    }
+
+    function archiveOrRemoveOrder(orderId) {
+      orders = orders.filter((o) => o.id !== orderId);
+      saveOrdersStorage(orders);
+      postSync("orders_updated", { orders });
+      renderOrderColumns();
+      renderMetricsBar();
+    }
+
+    function clearReadyOrders() {
+      orders = orders.filter((o) => o.status !== "completed");
+      saveOrdersStorage(orders);
+      postSync("orders_updated", { orders });
+      renderOrderColumns();
+      renderMetricsBar();
+      showToast("Cleared Ready orders.");
+    }
+
+    function getOrderTotals(order) {
+      const itemsSum = (order.items || []).reduce(
+        (sum, l) => sum + (Number(l.price) || 0) * (Number(l.qty) || 1),
+        0
+      );
+      const subtotal = Number.isFinite(Number(order.subtotal)) && Number(order.subtotal) > 0
+        ? Number(order.subtotal)
+        : itemsSum;
+      const discountAmount = Math.max(0, Number(order.discountAmount) || 0);
+      const total = Number.isFinite(Number(order.total)) && Number(order.total) >= 0
+        ? Number(order.total)
+        : Math.max(0, subtotal - discountAmount);
+      return { subtotal, discountAmount, total };
+    }
+
+    function buildRippedOrderReceipt(order) {
+      const stageLabel = order.status === "completed" ? "READY" : order.status.toUpperCase();
+      const modeLabel = order.serviceType === "takeaway" ? "TAKEAWAY" : "DINE-IN";
+      const tablePart = order.tableNumber ? ` • ${order.tableNumber.toUpperCase()}` : "";
+      const { subtotal, discountAmount, total } = getOrderTotals(order);
+
+      const timeFormatted = (() => {
+        try {
+          const dt = new Date(order.createdAt);
+          if (!Number.isNaN(dt.getTime())) {
+            return dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          }
+        } catch (_) {}
+        return "";
+      })();
+
+      const itemsMarkup = (order.items || [])
+        .map((line) => {
+          const q = Number(line.qty) || 1;
+          const u = Number(line.price) || 0;
+          const opt = line.optionLabel && line.optionLabel !== "Fixed" ? ` [${esc(line.optionLabel)}]` : "";
+          const num = line.number ? `#${line.number} ` : "";
+          const lineNote = line.note ? `<div class="text-[10px] italic text-[#4d3b2c] pl-2.5">Note: ${esc(line.note)}</div>` : "";
+          return `
+            <div class="flex flex-col gap-0.5 py-1 border-b border-dotted border-[#1c130d]/20 last:border-b-0">
+              <div class="flex items-start justify-between gap-2 text-[11px] text-[#1c130d]">
+                <span class="leading-snug"><span class="font-bold">${q}x</span> ${num}${esc(line.name)}${opt}</span>
+                <span class="font-bold shrink-0 text-[#140f0c]">${fmtEgp(q * u)}</span>
+              </div>
+              ${lineNote}
+            </div>
+          `;
+        })
+        .join("");
+
+      const discountMarkup = discountAmount > 0
+        ? `
+          <div class="flex items-center justify-between text-[11px] text-emerald-800 font-semibold">
+            <span>DEAL / DISCOUNT${order.discountCode ? ` (${esc(order.discountCode)})` : ""}</span>
+            <span>-${fmtEgp(discountAmount)}</span>
+          </div>
+        `
+        : "";
+
+      const notesMarkup = order.notes
+        ? `<div class="rounded-xs bg-[#f2e7cf] border border-[#1c130d]/15 px-2.5 py-1.5 text-[10px] text-[#2b1f15] leading-snug"><span class="font-bold">NOTES / REF:</span> ${esc(order.notes)}</div>`
+        : "";
+
+      let actionBtn = "";
+      if (order.status === "new") {
+        actionBtn = `
+          <button type="button" onclick="advanceOrderStage('${esc(order.id)}', 'preparing')" class="px-2.5 py-1 rounded-xs bg-[#1c130d] hover:bg-[#332318] text-[#fbf4e4] text-[10px] font-bold uppercase tracking-wider cursor-pointer">
+            Start Preparing
+          </button>
+        `;
+      } else if (order.status === "preparing") {
+        actionBtn = `
+          <button type="button" onclick="advanceOrderStage('${esc(order.id)}', 'completed')" class="px-2.5 py-1 rounded-xs bg-[#1c130d] hover:bg-[#332318] text-[#fbf4e4] text-[10px] font-bold uppercase tracking-wider cursor-pointer">
+            Mark Ready
+          </button>
+        `;
+      } else {
+        actionBtn = `
+          <button type="button" onclick="archiveOrRemoveOrder('${esc(order.id)}')" class="px-2.5 py-1 rounded-xs bg-[#1c130d] hover:bg-[#332318] text-[#fbf4e4] text-[10px] font-bold uppercase tracking-wider cursor-pointer">
+            Complete / Archive
+          </button>
+        `;
+      }
+
+      return `
+        <article class="order-receipt-shell">
+          <div class="order-receipt-paper rounded-xs flex flex-col gap-2">
+            <div class="text-center pb-1">
+              <div class="font-serif text-base font-bold tracking-wide text-[#140f0c]">ROASTED.</div>
+              <div class="text-[10px] font-bold text-[#1c130d]">
+                ${esc(order.id)} • ${stageLabel}${timeFormatted ? ` • ${esc(timeFormatted)}` : ""}
+              </div>
+              <div class="text-[10px] text-[#4d3b2c] font-semibold">
+                ${esc(modeLabel)}${esc(tablePart)}
+              </div>
+            </div>
+
+            <div class="receipt-dashed-divider"></div>
+
+            <div class="flex flex-col">
+              ${itemsMarkup || `<div class="text-[11px] text-[#584536] py-2 text-center">No items</div>`}
+            </div>
+
+            <div class="receipt-dashed-divider pt-1.5 flex flex-col gap-1 text-[11px]">
+              <div class="flex items-center justify-between text-[#4d3b2c]">
+                <span>SUBTOTAL</span>
+                <span>${fmtEgp(subtotal)}</span>
+              </div>
+              ${discountMarkup}
+              <div class="receipt-double-divider pt-1.5 flex items-center justify-between text-xs font-bold text-[#140f0c]">
+                <span>TOTAL (NO TAX)</span>
+                <span>${fmtEgp(total)}</span>
+              </div>
+            </div>
+
+            ${notesMarkup}
+
+            <div class="pt-1.5 flex items-center justify-between gap-2">
+              ${actionBtn}
+              <button type="button" onclick="archiveOrRemoveOrder('${esc(order.id)}')" class="px-2 py-1 rounded-xs bg-red-100 hover:bg-red-200 border border-red-800/30 text-red-900 text-[10px] font-bold uppercase cursor-pointer">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderOrderColumns() {
+      const newOrders = orders.filter((o) => o.status === "new");
+      const prepOrders = orders.filter((o) => o.status === "preparing");
+      const readyOrders = orders.filter((o) => o.status === "completed");
+
+      const colNew = document.getElementById("queue-list-new");
+      const colPrep = document.getElementById("queue-list-preparing");
+      const colReady = document.getElementById("queue-list-ready");
+
+      document.getElementById("queue-count-new").textContent = String(newOrders.length);
+      document.getElementById("queue-count-preparing").textContent = String(prepOrders.length);
+      document.getElementById("queue-count-ready").textContent = String(readyOrders.length);
+
+      if (colNew) {
+        colNew.innerHTML = newOrders.length > 0
+          ? newOrders.map(buildRippedOrderReceipt).join("")
+          : `<div class="rounded-xl border border-dashed border-cream-muted/20 p-6 text-center text-xs text-cream-muted">No new orders.</div>`;
+      }
+      if (colPrep) {
+        colPrep.innerHTML = prepOrders.length > 0
+          ? prepOrders.map(buildRippedOrderReceipt).join("")
+          : `<div class="rounded-xl border border-dashed border-cream-muted/20 p-6 text-center text-xs text-cream-muted">No orders preparing.</div>`;
+      }
+      if (colReady) {
+        colReady.innerHTML = readyOrders.length > 0
+          ? readyOrders.map(buildRippedOrderReceipt).join("")
+          : `<div class="rounded-xl border border-dashed border-cream-muted/20 p-6 text-center text-xs text-cream-muted">No ready orders.</div>`;
+      }
+    }
+
+    function renderMetricsBar() {
+      const catEl = document.getElementById("metric-catalog-count");
+      const pillEl = document.getElementById("catalog-count-pill");
+      const actEl = document.getElementById("metric-active-count");
+      const revEl = document.getElementById("metric-revenue-egp");
+
+      if (catEl) catEl.textContent = String(catalog.length);
+      if (pillEl) pillEl.textContent = `${catalog.length} ${catalog.length === 1 ? "Item" : "Items"}`;
+
+      const activeCount = orders.filter((o) => o.status === "new" || o.status === "preparing").length;
+      if (actEl) actEl.textContent = String(activeCount);
+
+      const totalRevenue = orders.reduce((sum, o) => sum + getOrderTotals(o).total, 0);
+      if (revEl) revEl.textContent = fmtEgp(totalRevenue);
+    }
+
+    function renderTerminal() {
+      renderMetricsBar();
+      renderBrowserCategoryButtons();
+      renderBrowserChips();
+      syncWalkInItemDropdown();
+      syncWalkInDealDropdown();
+      renderWalkInBuilder();
+      renderOrderColumns();
+    }
+
+    // Cross-Tab Synchronization Handlers
+    function handleChannelMessage(msg) {
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "menu_updated") {
+        catalog = loadCatalogStorage();
+        renderMetricsBar();
+        renderBrowserCategoryButtons();
+        renderBrowserChips();
+        syncWalkInItemDropdown();
+      } else if (msg.type === "orders_updated") {
+        const prevSeen = new Set(seenNewOrderIds);
+        orders = loadOrdersStorage();
+        const incoming = orders.filter((o) => o.status === "new" && !prevSeen.has(o.id));
+        orders.filter((o) => o.status === "new").forEach((o) => seenNewOrderIds.add(o.id));
+        renderOrderColumns();
+        renderMetricsBar();
+        if (incoming.length > 0) {
+          playNewOrderChime();
+          showToast(`New order received: ${incoming[0].id}`);
+        }
+      } else if (msg.type === "deals_updated") {
+        deals = loadDealsStorage();
+        renderDealsList();
+        syncWalkInDealDropdown();
+      } else if (msg.type === "discounts_updated") {
+        discounts = loadDiscountsStorage();
+        renderDiscountsList();
+      }
+    }
+
+    window.addEventListener("storage", (ev) => {
+      if (!ev.key) return;
+      if (ev.key === STORAGE.menu || STORAGE.legacyMenus.includes(ev.key)) {
+        catalog = loadCatalogStorage();
+        renderMetricsBar();
+        renderBrowserCategoryButtons();
+        renderBrowserChips();
+        syncWalkInItemDropdown();
+      } else if (ev.key === STORAGE.orders || STORAGE.legacyOrders.includes(ev.key)) {
+        handleChannelMessage({ type: "orders_updated" });
+      } else if (ev.key === STORAGE.deals || STORAGE.legacyDeals.includes(ev.key)) {
+        deals = loadDealsStorage();
+        renderDealsList();
+        syncWalkInDealDropdown();
+      } else if (ev.key === STORAGE.discounts || STORAGE.legacyDiscounts.includes(ev.key)) {
+        discounts = loadDiscountsStorage();
+        renderDiscountsList();
+      } else if (ev.key === STORAGE.orderDraft || STORAGE.legacyDrafts.includes(ev.key)) {
+        try {
+          if (ev.newValue && !localStorage.getItem(STORAGE.orderDraft)) {
+            localStorage.setItem(STORAGE.orderDraft, ev.newValue);
+          }
+        } catch (_) {}
+      }
+    });
+
+    // Boot Cashier Order Terminal
+    (function bootCashierTerminal() {
+      catalog = loadCatalogStorage();
+      orders = loadOrdersStorage();
+      deals = loadDealsStorage();
+      discounts = loadDiscountsStorage();
+
+      orders.filter((o) => o.status === "new").forEach((o) => seenNewOrderIds.add(o.id));
+
+      ["item-detail-modal", "discounts-modal", "deals-modal"].forEach((modalId) => {
+        document.getElementById(modalId)?.addEventListener("click", (ev) => {
+          if (ev.target && ev.target.id === modalId) {
+            if (modalId === "item-detail-modal") closeItemDetailModal();
+            if (modalId === "discounts-modal") closeDiscountsModal();
+            if (modalId === "deals-modal") closeDealsModal();
+          }
+        });
+      });
+
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+          closeItemDetailModal();
+          closeDiscountsModal();
+          closeDealsModal();
+        }
+      });
+
+      renderTerminal();
+    })();
+  </script>
+</body>
+</html>
